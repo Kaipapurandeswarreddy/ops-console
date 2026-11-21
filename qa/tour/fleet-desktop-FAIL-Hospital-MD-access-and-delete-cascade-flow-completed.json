@@ -1,0 +1,20 @@
+{
+  "text": "Skip to content\nHospitals\nSearch pages, actions…\n⌘K\nAmbigo\nOps Console\nOverview\nDashboard\nLive Map\nOperations\nBookings\nApprovals\n56\nPromo Offers\nSOS & Safety\nFleet\nDrivers\nAmbulance Types\nHospitals\nOnboarding\nCustomers\nUsers\nReferrals\nFeedback\nInsights\nAnalytics\nHospital service areas\nAdministration\nStaff & Roles\nAudit Log\nSettings\nAdmin operations\nHospitals\nHospital MDs\nRefresh\nFLEET\nHospital MDs\nHospital managing directors and account access.\nPOST /api/v2/admin/hospital/mds/list\nLive endpoint\nSearch\n1 of 1\nMD\n\tMobile\tEmail\tStatus\n\t\n\nQA Director 001\n\t\n000000001\n\t\nmd@example.invalid\n\t\nactive\n\t\nView\nQA Director 001\nqa-md-001\nMOBILE / OFFICIAL NUMBER\n000000001 / 000000002\nUSERNAME\nqa-md\nEMAIL\nmd@example.invalid\nHOSPITAL\nQA Hospital 001\nSTATUS\nactive\nCREATED\n1 Jan 2026\nBan MD\nDelete MD\nHospital saved",
+  "dialogs": [
+    "QA Director 001\nqa-md-001\nMOBILE / OFFICIAL NUMBER\n000000001 / 000000002\nUSERNAME\nqa-md\nEMAIL\nmd@example.invalid\nHOSPITAL\nQA Hospital 001\nSTATUS\nactive\nCREATED\n1 Jan 2026\nBan MD\nDelete MD\nHospital saved"
+  ],
+  "fields": [
+    {
+      "label": [
+        "Search"
+      ],
+      "value": ""
+    },
+    {
+      "label": [
+        "Search commands"
+      ],
+      "value": ""
+    }
+  ]
+}

@@ -1,0 +1,268 @@
+{
+  "text": "Skip to content\nReferrals\nSearch pages, actions…\n⌘K\nAmbigo\nOps Console\nOverview\nDashboard\nLive Map\nOperations\nBookings\nApprovals\n3\nPromo Offers\nSOS & Safety\nFleet\nDrivers\nAmbulance Types\nHospitals\nOnboarding\nCustomers\nUsers\nReferrals\nFeedback\nInsights\nAnalytics\nHospital service areas\nAdministration\nStaff & Roles\nAudit Log\nSettings\nAdmin operations\nCUSTOMERS\nReferrals\nReferral reward configuration. Changes remain drafts until you explicitly save all settings.\nRefresh\nGET / POST /api/v2/admin/referral/config\nLive endpoint\nUser to user\nUnsaved changes\nuser_to_user\nID: synthetic-config-1\nReferrer reward (₹)\n∙ Required\nNew user / driver reward (₹)\n∙ Required\nRides required\n∙ Required\nEnabled\nDraft only; use Save all settings to apply.\nUser to driver\nUnsaved default\nuser_to_driver\nThis type was not returned by the server. Zero amounts and disabled state are editable defaults, not saved settings.\nReferrer reward (₹)\n∙ Required\nNew user / driver reward (₹)\n∙ Required\nRides required\n∙ Required\nEnabled\nDraft only; use Save all settings to apply.\nDriver to user\nUnsaved default\ndriver_to_user\nThis type was not returned by the server. Zero amounts and disabled state are editable defaults, not saved settings.\nReferrer reward (₹)\n∙ Required\nNew user / driver reward (₹)\n∙ Required\nRides required\n∙ Required\nEnabled\nDraft only; use Save all settings to apply.\nDriver to driver\nUnsaved default\ndriver_to_driver\nThis type was not returned by the server. Zero amounts and disabled state are editable defaults, not saved settings.\nReferrer reward (₹)\n∙ Required\nNew user / driver reward (₹)\n∙ Required\nRides required\n∙ Required\nEnabled\nDraft only; use Save all settings to apply.\nSave all settings\nEnter a finite number of 0 or more.",
+  "inputs": [
+    {
+      "labels": [
+        "Referrer reward (₹) ∙ Required"
+      ],
+      "value": "0x10",
+      "checked": false,
+      "invalid": null
+    },
+    {
+      "labels": [
+        "New user / driver reward (₹) ∙ Required"
+      ],
+      "value": "20",
+      "checked": false,
+      "invalid": null
+    },
+    {
+      "labels": [
+        "Rides required ∙ Required"
+      ],
+      "value": "2",
+      "checked": false,
+      "invalid": null
+    },
+    {
+      "labels": [
+        "Enabled"
+      ],
+      "value": "on",
+      "checked": true,
+      "invalid": null
+    },
+    {
+      "labels": [
+        "Referrer reward (₹) ∙ Required"
+      ],
+      "value": "0",
+      "checked": false,
+      "invalid": null
+    },
+    {
+      "labels": [
+        "New user / driver reward (₹) ∙ Required"
+      ],
+      "value": "0",
+      "checked": false,
+      "invalid": null
+    },
+    {
+      "labels": [
+        "Rides required ∙ Required"
+      ],
+      "value": "0",
+      "checked": false,
+      "invalid": null
+    },
+    {
+      "labels": [
+        "Enabled"
+      ],
+      "value": "on",
+      "checked": false,
+      "invalid": null
+    },
+    {
+      "labels": [
+        "Referrer reward (₹) ∙ Required"
+      ],
+      "value": "0",
+      "checked": false,
+      "invalid": null
+    },
+    {
+      "labels": [
+        "New user / driver reward (₹) ∙ Required"
+      ],
+      "value": "0",
+      "checked": false,
+      "invalid": null
+    },
+    {
+      "labels": [
+        "Rides required ∙ Required"
+      ],
+      "value": "0",
+      "checked": false,
+      "invalid": null
+    },
+    {
+      "labels": [
+        "Enabled"
+      ],
+      "value": "on",
+      "checked": false,
+      "invalid": null
+    },
+    {
+      "labels": [
+        "Referrer reward (₹) ∙ Required"
+      ],
+      "value": "0",
+      "checked": false,
+      "invalid": null
+    },
+    {
+      "labels": [
+        "New user / driver reward (₹) ∙ Required"
+      ],
+      "value": "0",
+      "checked": false,
+      "invalid": null
+    },
+    {
+      "labels": [
+        "Rides required ∙ Required"
+      ],
+      "value": "0",
+      "checked": false,
+      "invalid": null
+    },
+    {
+      "labels": [
+        "Enabled"
+      ],
+      "value": "on",
+      "checked": false,
+      "invalid": null
+    },
+    {
+      "labels": [
+        "Search commands"
+      ],
+      "value": "",
+      "checked": false,
+      "invalid": null
+    }
+  ],
+  "buttons": [
+    {
+      "text": "Search pages, actions…⌘K",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "",
+      "label": "Toggle theme",
+      "disabled": false
+    },
+    {
+      "text": "",
+      "label": "Mute sound",
+      "disabled": false
+    },
+    {
+      "text": "",
+      "label": "Safety preview",
+      "disabled": false
+    },
+    {
+      "text": "",
+      "label": "Sign out",
+      "disabled": false
+    },
+    {
+      "text": "Dashboard",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Live Map",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Bookings",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Approvals3",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Promo Offers",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "SOS & Safety",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Drivers",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Ambulance Types",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Hospitals",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Onboarding",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Users",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Referrals",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Feedback",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Analytics",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Hospital service areas",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Staff & Roles",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Audit Log",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Settings",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Refresh",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Save all settings",
+      "label": null,
+      "disabled": false
+    }
+  ]
+}

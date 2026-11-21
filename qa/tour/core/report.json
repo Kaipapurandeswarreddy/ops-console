@@ -1,0 +1,267 @@
+{
+  "results": [
+    {
+      "name": "login-validation-and-failure",
+      "ok": true
+    },
+    {
+      "name": "login-success-reload-persistence",
+      "ok": true
+    },
+    {
+      "name": "bookings-details-refresh-and-pagination",
+      "ok": true
+    },
+    {
+      "name": "bookings-status-error-empty",
+      "ok": true
+    },
+    {
+      "name": "offers-pagination-and-invalid-input",
+      "ok": true
+    },
+    {
+      "name": "offer-create-failure-retention-success-delete",
+      "ok": true
+    },
+    {
+      "name": "preview-controls-and-theme",
+      "ok": false,
+      "error": "Waiting failed: 10000ms exceeded"
+    }
+  ],
+  "errors": [],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+    "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+  ],
+  "requests": [
+    {
+      "path": "/admin/login",
+      "method": "POST",
+      "body": "[synthetic credentials omitted]",
+      "query": {}
+    },
+    {
+      "path": "/admin/login",
+      "method": "POST",
+      "body": "[synthetic credentials omitted]",
+      "query": {}
+    },
+    {
+      "path": "/admin/drivers/unverified/counter",
+      "method": "POST",
+      "query": {}
+    },
+    {
+      "path": "/admin/hospitals/pending/counter",
+      "method": "POST",
+      "query": {}
+    },
+    {
+      "path": "/admin/rides/ongoing/list",
+      "method": "POST",
+      "query": {}
+    },
+    {
+      "path": "/admin/drivers/unverified/counter",
+      "method": "POST",
+      "query": {}
+    },
+    {
+      "path": "/admin/hospitals/pending/counter",
+      "method": "POST",
+      "query": {}
+    },
+    {
+      "path": "/admin/rides/ongoing/list",
+      "method": "POST",
+      "query": {}
+    },
+    {
+      "path": "/admin/drivers/unverified/counter",
+      "method": "POST",
+      "query": {}
+    },
+    {
+      "path": "/admin/hospitals/pending/counter",
+      "method": "POST",
+      "query": {}
+    },
+    {
+      "path": "/admin/rides/ongoing/list",
+      "method": "POST",
+      "query": {}
+    },
+    {
+      "path": "/admin/rides/list",
+      "method": "POST",
+      "body": {
+        "status": "",
+        "limit": 100,
+        "skip": 0
+      },
+      "query": {}
+    },
+    {
+      "path": "/admin/rides/list",
+      "method": "POST",
+      "body": {
+        "status": "",
+        "limit": 100,
+        "skip": 0
+      },
+      "query": {}
+    },
+    {
+      "path": "/admin/rides/list",
+      "method": "POST",
+      "body": {
+        "status": "",
+        "limit": 100,
+        "skip": 100
+      },
+      "query": {}
+    },
+    {
+      "path": "/admin/rides/list",
+      "method": "POST",
+      "body": {
+        "status": "",
+        "limit": 100,
+        "skip": 0
+      },
+      "query": {}
+    },
+    {
+      "path": "/admin/rides/list",
+      "method": "POST",
+      "body": {
+        "status": "",
+        "limit": 100,
+        "skip": 0
+      },
+      "query": {}
+    },
+    {
+      "path": "/admin/rides/list",
+      "method": "POST",
+      "body": {
+        "status": "CANCELLED",
+        "limit": 100,
+        "skip": 0
+      },
+      "query": {}
+    },
+    {
+      "path": "/admin/rides/list",
+      "method": "POST",
+      "body": {
+        "status": "CANCELLED",
+        "limit": 100,
+        "skip": 0
+      },
+      "query": {}
+    },
+    {
+      "path": "/admin/rides/list",
+      "method": "POST",
+      "body": {
+        "status": "CANCELLED",
+        "limit": 100,
+        "skip": 0
+      },
+      "query": {}
+    },
+    {
+      "path": "/admin/rides/list",
+      "method": "POST",
+      "body": {
+        "status": "SEARCHING",
+        "limit": 100,
+        "skip": 0
+      },
+      "query": {}
+    },
+    {
+      "path": "/admin/offers",
+      "method": "GET",
+      "query": {
+        "limit": "50",
+        "skip": "0"
+      }
+    },
+    {
+      "path": "/admin/offers",
+      "method": "GET",
+      "query": {
+        "limit": "50",
+        "skip": "0"
+      }
+    },
+    {
+      "path": "/admin/offers",
+      "method": "GET",
+      "query": {
+        "limit": "50",
+        "skip": "50"
+      }
+    },
+    {
+      "path": "/admin/offers",
+      "method": "GET",
+      "query": {
+        "limit": "50",
+        "skip": "0"
+      }
+    },
+    {
+      "path": "/admin/offers",
+      "method": "POST",
+      "body": {
+        "description": "Synthetic promo",
+        "user_id": null,
+        "offer_percentage": 20,
+        "offer_amount": null,
+        "max_discount": 200
+      },
+      "query": {}
+    },
+    {
+      "path": "/admin/offers",
+      "method": "POST",
+      "body": {
+        "description": "Synthetic promo",
+        "user_id": null,
+        "offer_percentage": 20,
+        "offer_amount": null,
+        "max_discount": 200
+      },
+      "query": {}
+    },
+    {
+      "path": "/admin/offers",
+      "method": "GET",
+      "query": {
+        "limit": "50",
+        "skip": "0"
+      }
+    },
+    {
+      "path": "/admin/offers/00002051-1111-4111-8111-000000000001",
+      "method": "DELETE",
+      "query": {}
+    },
+    {
+      "path": "/admin/offers",
+      "method": "GET",
+      "query": {
+        "limit": "50",
+        "skip": "0"
+      }
+    }
+  ]
+}

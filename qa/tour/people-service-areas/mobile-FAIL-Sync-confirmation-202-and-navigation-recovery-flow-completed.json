@@ -1,0 +1,428 @@
+{
+  "text": "Skip to content\nUsers\nCUSTOMERS\nUsers\nRead-only rider accounts. Search and sorting apply to the current page only (up to 50 users).\nRefresh\nPOST /api/v2/admin/users/list\nLive endpoint\nSearch\n50 of 50\nUser ID\n\tCustomer\n\tOwn referral code\n\tReferral code used\n\tMember since\n\t\nsynthetic-user-001\t\nQA User 001\n+91 00000 00001\n\tOWN1\tUSED-QA\t9/1/2026, 1:30:00 pm\t\nView\n\nsynthetic-user-002\t\nQA User 002\n+91 00000 00002\n\tOWN2\t—\t9/1/2026, 12:30:00 pm\t\nView\n\nsynthetic-user-003\t\nQA User 003\n+91 00000 00003\n\tOWN3\tUSED-QA\t9/1/2026, 11:30:00 am\t\nView\n\nsynthetic-user-004\t\nQA User 004\n+91 00000 00004\n\tOWN4\t—\t9/1/2026, 10:30:00 am\t\nView\n\nsynthetic-user-005\t\nQA User 005\n+91 00000 00005\n\tOWN5\tUSED-QA\t9/1/2026, 9:30:00 am\t\nView\n\nsynthetic-user-006\t\nQA User 006\n+91 00000 00006\n\tOWN6\t—\t9/1/2026, 8:30:00 am\t\nView\n\nsynthetic-user-007\t\nQA User 007\n+91 00000 00007\n\tOWN7\tUSED-QA\t9/1/2026, 7:30:00 am\t\nView\n\nsynthetic-user-008\t\nQA User 008\n+91 00000 00008\n\tOWN8\t—\t9/1/2026, 6:30:00 am\t\nView\n\nsynthetic-user-009\t\nQA User 009\n+91 00000 00009\n\tOWN9\tUSED-QA\t9/1/2026, 5:30:00 am\t\nView\n\nsynthetic-user-010\t\nQA User 010\n+91 00000 00010\n\tOWN10\t—\t9/1/2026, 4:30:00 am\t\nView\n\nsynthetic-user-011\t\nQA User 011\n+91 00000 00011\n\tOWN11\tUSED-QA\t9/1/2026, 3:30:00 am\t\nView\n\nsynthetic-user-012\t\nQA User 012\n+91 00000 00012\n\tOWN12\t—\t9/1/2026, 2:30:00 am\t\nView\n\nsynthetic-user-013\t\nQA User 013\n+91 00000 00013\n\tOWN13\tUSED-QA\t9/1/2026, 1:30:00 am\t\nView\n\nsynthetic-user-014\t\nQA User 014\n+91 00000 00014\n\tOWN14\t—\t9/1/2026, 12:30:00 am\t\nView\n\nsynthetic-user-015\t\nQA User 015\n+91 00000 00015\n\tOWN15\tUSED-QA\t8/1/2026, 11:30:00 pm\t\nView\n\nsynthetic-user-016\t\nQA User 016\n+91 00000 00016\n\tOWN16\t—\t8/1/2026, 10:30:00 pm\t\nView\n\nsynthetic-user-017\t\nQA User 017\n+91 00000 00017\n\tOWN17\tUSED-QA\t8/1/2026, 9:30:00 pm\t\nView\n\nsynthetic-user-018\t\nQA User 018\n+91 00000 00018\n\tOWN18\t—\t8/1/2026, 8:30:00 pm\t\nView\n\nsynthetic-user-019\t\nQA User 019\n+91 00000 00019\n\tOWN19\tUSED-QA\t8/1/2026, 7:30:00 pm\t\nView\n\nsynthetic-user-020\t\nQA User 020\n+91 00000 00020\n\tOWN20\t—\t8/1/2026, 6:30:00 pm\t\nView\n\nsynthetic-user-021\t\nQA User 021\n+91 00000 00021\n\tOWN21\tUSED-QA\t8/1/2026, 5:30:00 pm\t\nView\n\nsynthetic-user-022\t\nQA User 022\n+91 00000 00022\n\tOWN22\t—\t8/1/2026, 4:30:00 pm\t\nView\n\nsynthetic-user-023\t\nQA User 023\n+91 00000 00023\n\tOWN23\tUSED-QA\t8/1/2026, 3:30:00 pm\t\nView\n\nsynthetic-user-024\t\nQA User 024\n+91 00000 00024\n\tOWN24\t—\t8/1/2026, 2:30:00 pm\t\nView\n\nsynthetic-user-025\t\nQA User 025\n+91 00000 00025\n\tOWN25\tUSED-QA\t8/1/2026, 1:30:00 pm\t\nView\n\nsynthetic-user-026\t\nQA User 026\n+91 00000 00026\n\tOWN26\t—\t8/1/2026, 12:30:00 pm\t\nView\n\nsynthetic-user-027\t\nQA User 027\n+91 00000 00027\n\tOWN27\tUSED-QA\t8/1/2026, 11:30:00 am\t\nView\n\nsynthetic-user-028\t\nQA User 028\n+91 00000 00028\n\tOWN28\t—\t8/1/2026, 10:30:00 am\t\nView\n\nsynthetic-user-029\t\nQA User 029\n+91 00000 00029\n\tOWN29\tUSED-QA\t8/1/2026, 9:30:00 am\t\nView\n\nsynthetic-user-030\t\nQA User 030\n+91 00000 00030\n\tOWN30\t—\t8/1/2026, 8:30:00 am\t\nView\n\nsynthetic-user-031\t\nQA User 031\n+91 00000 00031\n\tOWN31\tUSED-QA\t8/1/2026, 7:30:00 am\t\nView\n\nsynthetic-user-032\t\nQA User 032\n+91 00000 00032\n\tOWN32\t—\t8/1/2026, 6:30:00 am\t\nView\n\nsynthetic-user-033\t\nQA User 033\n+91 00000 00033\n\tOWN33\tUSED-QA\t8/1/2026, 5:30:00 am\t\nView\n\nsynthetic-user-034\t\nQA User 034\n+91 00000 00034\n\tOWN34\t—\t8/1/2026, 4:30:00 am\t\nView\n\nsynthetic-user-035\t\nQA User 035\n+91 00000 00035\n\tOWN35\tUSED-QA\t8/1/2026, 3:30:00 am\t\nView\n\nsynthetic-user-036\t\nQA User 036\n+91 00000 00036\n\tOWN36\t—\t8/1/2026, 2:30:00 am\t\nView\n\nsynthetic-user-037\t\nQA User 037\n+91 00000 00037\n\tOWN37\tUSED-QA\t8/1/2026, 1:30:00 am\t\nView\n\nsynthetic-user-038\t\nQA User 038\n+91 00000 00038\n\tOWN38\t—\t8/1/2026, 12:30:00 am\t\nView\n\nsynthetic-user-039\t\nQA User 039\n+91 00000 00039\n\tOWN39\tUSED-QA\t7/1/2026, 11:30:00 pm\t\nView\n\nsynthetic-user-040\t\nQA User 040\n+91 00000 00040\n\tOWN40\t—\t7/1/2026, 10:30:00 pm\t\nView\n\nsynthetic-user-041\t\nQA User 041\n+91 00000 00041\n\tOWN41\tUSED-QA\t7/1/2026, 9:30:00 pm\t\nView\n\nsynthetic-user-042\t\nQA User 042\n+91 00000 00042\n\tOWN42\t—\t7/1/2026, 8:30:00 pm\t\nView\n\nsynthetic-user-043\t\nQA User 043\n+91 00000 00043\n\tOWN43\tUSED-QA\t7/1/2026, 7:30:00 pm\t\nView\n\nsynthetic-user-044\t\nQA User 044\n+91 00000 00044\n\tOWN44\t—\t7/1/2026, 6:30:00 pm\t\nView\n\nsynthetic-user-045\t\nQA User 045\n+91 00000 00045\n\tOWN45\tUSED-QA\t7/1/2026, 5:30:00 pm\t\nView\n\nsynthetic-user-046\t\nQA User 046\n+91 00000 00046\n\tOWN46\t—\t7/1/2026, 4:30:00 pm\t\nView\n\nsynthetic-user-047\t\nQA User 047\n+91 00000 00047\n\tOWN47\tUSED-QA\t7/1/2026, 3:30:00 pm\t\nView\n\nsynthetic-user-048\t\nQA User 048\n+91 00000 00048\n\tOWN48\t—\t7/1/2026, 2:30:00 pm\t\nView\n\nsynthetic-user-049\t\nQA User 049\n+91 00000 00049\n\tOWN49\tUSED-QA\t7/1/2026, 1:30:00 pm\t\nView\n\nsynthetic-user-050\t\nQA User 050\n+91 00000 00050\n\tOWN50\t—\t7/1/2026, 12:30:00 pm\t\nView\nPrevious\nPage 1 · 50 users loaded on this page\nNext\nNo total available; a full page may be followed by an empty page.\nAmbigo\nOps Console\nOverview\nDashboard\nLive Map\nOperations\nBookings\nApprovals\n3\nPromo Offers\nSOS & Safety\nFleet\nDrivers\nAmbulance Types\nHospitals\nOnboarding\nCustomers\nUsers\nReferrals\nFeedback\nInsights\nAnalytics\nHospital service areas\nAdministration\nStaff & Roles\nAudit Log\nSettings\nAdmin operations\nSearch commands\nNo matches for “Cities”.\n↑ ↓ navigate\n↵ open\nesc close",
+  "inputs": [
+    {
+      "labels": [
+        "Search"
+      ],
+      "value": "",
+      "checked": false,
+      "invalid": null
+    },
+    {
+      "labels": [
+        "Search commands"
+      ],
+      "value": "Cities",
+      "checked": false,
+      "invalid": null
+    }
+  ],
+  "buttons": [
+    {
+      "text": "",
+      "label": "Search",
+      "disabled": false
+    },
+    {
+      "text": "",
+      "label": "Toggle theme",
+      "disabled": false
+    },
+    {
+      "text": "",
+      "label": "Mute sound",
+      "disabled": false
+    },
+    {
+      "text": "",
+      "label": "Sign out",
+      "disabled": false
+    },
+    {
+      "text": "",
+      "label": "Open navigation",
+      "disabled": false
+    },
+    {
+      "text": "Refresh",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "User ID",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Customer",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Own referral code",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Referral code used",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Member since",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Previous",
+      "label": null,
+      "disabled": true
+    },
+    {
+      "text": "Next",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Dashboard",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Live Map",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Bookings",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Approvals3",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Promo Offers",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "SOS & Safety",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Drivers",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Ambulance Types",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Hospitals",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Onboarding",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Users",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Referrals",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Feedback",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Analytics",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Hospital service areas",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Staff & Roles",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Audit Log",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Settings",
+      "label": null,
+      "disabled": false
+    }
+  ]
+}

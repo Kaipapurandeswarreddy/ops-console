@@ -1,0 +1,140 @@
+{
+  "viewport": {
+    "w": 1440,
+    "h": 900
+  },
+  "results": [
+    {
+      "name": "page:dashboard",
+      "ok": true,
+      "detail": "heading=\"Operations Dashboard\" docOver=0 mainOver=0"
+    },
+    {
+      "name": "page:livemap",
+      "ok": true,
+      "detail": "heading=\"Live Map\" docOver=0 mainOver=0"
+    },
+    {
+      "name": "page:bookings",
+      "ok": true,
+      "detail": "heading=\"Bookings\" docOver=0 mainOver=0"
+    },
+    {
+      "name": "page:approvals",
+      "ok": true,
+      "detail": "heading=\"Approvals\" docOver=0 mainOver=0"
+    },
+    {
+      "name": "page:offers",
+      "ok": true,
+      "detail": "heading=\"Dispatch Offers\" docOver=0 mainOver=0"
+    },
+    {
+      "name": "page:sos",
+      "ok": true,
+      "detail": "heading=\"SOS & Safety\" docOver=0 mainOver=0"
+    },
+    {
+      "name": "page:drivers",
+      "ok": true,
+      "detail": "heading=\"Drivers\" docOver=0 mainOver=0"
+    },
+    {
+      "name": "page:ambtypes",
+      "ok": true,
+      "detail": "heading=\"Ambulance Types\" docOver=0 mainOver=0"
+    },
+    {
+      "name": "page:hospitals",
+      "ok": true,
+      "detail": "heading=\"Hospitals\" docOver=0 mainOver=0"
+    },
+    {
+      "name": "page:onboarding",
+      "ok": true,
+      "detail": "heading=\"Onboarding\" docOver=0 mainOver=0"
+    },
+    {
+      "name": "page:users",
+      "ok": true,
+      "detail": "heading=\"Users\" docOver=0 mainOver=0"
+    },
+    {
+      "name": "page:referrals",
+      "ok": true,
+      "detail": "heading=\"Referrals\" docOver=0 mainOver=0"
+    },
+    {
+      "name": "page:feedback",
+      "ok": true,
+      "detail": "heading=\"Feedback\" docOver=0 mainOver=0"
+    },
+    {
+      "name": "page:analytics",
+      "ok": true,
+      "detail": "heading=\"Analytics\" docOver=0 mainOver=0"
+    },
+    {
+      "name": "page:cities",
+      "ok": true,
+      "detail": "heading=\"Cities\" docOver=0 mainOver=0"
+    },
+    {
+      "name": "page:staff",
+      "ok": true,
+      "detail": "heading=\"Staff & Roles\" docOver=0 mainOver=0"
+    },
+    {
+      "name": "page:audit",
+      "ok": true,
+      "detail": "heading=\"Audit Log\" docOver=0 mainOver=0"
+    },
+    {
+      "name": "page:settings",
+      "ok": true,
+      "detail": "heading=\"Settings\" docOver=0 mainOver=0"
+    },
+    {
+      "name": "theme-toggle",
+      "ok": true,
+      "detail": "dark -> light"
+    },
+    {
+      "name": "sound-mute",
+      "ok": true,
+      "detail": "muted state shown"
+    },
+    {
+      "name": "command-palette",
+      "ok": true,
+      "detail": "open=true heading=\"Analytics\""
+    },
+    {
+      "name": "booking-create",
+      "ok": true,
+      "detail": "28 -> 29"
+    },
+    {
+      "name": "booking-delete",
+      "ok": true,
+      "detail": "29 -> 28, undo=true"
+    },
+    {
+      "name": "booking-undo",
+      "ok": true,
+      "detail": "28 -> 29"
+    },
+    {
+      "name": "settings-hue-slider",
+      "ok": true,
+      "detail": "22 -> 30"
+    },
+    {
+      "name": "map-lens-drag",
+      "ok": true,
+      "detail": "308.015px,127.227px -> 428.015px,187.227px"
+    }
+  ],
+  "errors": [],
+  "warns": []
+}

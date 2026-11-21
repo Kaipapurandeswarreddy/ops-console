@@ -1,0 +1,12 @@
+{
+  "text": "Skip to content\nApprovals\nOPERATIONS\nApprovals\nDriver onboarding and hospital partner signups. Decisions apply on the backend immediately; refresh to check for new applications.\nPOST /api/v2/admin/drivers/unverified/list · POST /api/v2/admin/hospitals/pending/list\nLive endpoint\nDriver applications\n0\nawaiting document review\nHospital applications\n0\nawaiting review\nDrivers (0)\nHospitals (0)\nRefresh\nNo hospital applications on this page\nOnly applications awaiting review appear in this queue.\nAmbigo\nOps Console\nOverview\nDashboard\nLive Map\nOperations\nBookings\nApprovals\nPromo Offers\nSOS & Safety\nFleet\nDrivers\nAmbulance Types\nHospitals\nOnboarding\nCustomers\nUsers\nReferrals\nFeedback\nInsights\nAnalytics\nHospital service areas\nAdministration\nStaff & Roles\nAudit Log\nSettings\nAdmin operations\nHospital saved\nAction completed\nAction completed",
+  "dialogs": [],
+  "fields": [
+    {
+      "label": [
+        "Search commands"
+      ],
+      "value": ""
+    }
+  ]
+}

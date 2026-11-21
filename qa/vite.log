@@ -1,0 +1,79 @@
+
+> ambigo-ops-console@0.1.0 dev
+> vite
+
+
+  [32m[1mVITE[22m v7.3.8[39m  [2mready in [0m[1m306[22m[2m[0m ms[22m
+
+  [32m➜[39m  [1mLocal[22m:   [36mhttp://localhost:[1m5180[22m/[39m
+  [32m➜[39m  [1mNetwork[22m: [36mhttp://10.157.212.233:[1m5180[22m/[39m
+[2m11:14:18 pm[22m [31m[1m[vite][22m[39m [31mInternal server error: Missing "./SideNavSection" specifier in "@astryxdesign/core" package[39m
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mD:/Ambigo/ambigo-ops-console/src/App.jsx[39m:4:31
+[33m  4  |  import { AppShell } from "@astryxdesign/core/AppShell";
+  5  |  import { SideNav } from "@astryxdesign/core/SideNav";
+  6  |  import { SideNavSection } from "@astryxdesign/core/SideNavSection";
+     |                                  ^
+  7  |  import { SideNavItem } from "@astryxdesign/core/SideNavItem";
+  8  |  import { TopNav } from "@astryxdesign/core/TopNav";[39m
+      at e (file:///D:/Ambigo/ambigo-ops-console/node_modules/vite/dist/node/chunks/config.js:6667:8)
+      at n (file:///D:/Ambigo/ambigo-ops-console/node_modules/vite/dist/node/chunks/config.js:6679:14)
+      at o (file:///D:/Ambigo/ambigo-ops-console/node_modules/vite/dist/node/chunks/config.js:6707:10)
+      at resolveExportsOrImports (file:///D:/Ambigo/ambigo-ops-console/node_modules/vite/dist/node/chunks/config.js:33077:45)
+      at resolveDeepImport (file:///D:/Ambigo/ambigo-ops-console/node_modules/vite/dist/node/chunks/config.js:33091:22)
+      at tryNodeResolve (file:///D:/Ambigo/ambigo-ops-console/node_modules/vite/dist/node/chunks/config.js:32966:70)
+      at ResolveIdContext.handler (file:///D:/Ambigo/ambigo-ops-console/node_modules/vite/dist/node/chunks/config.js:32807:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async EnvironmentPluginContainer.resolveId (file:///D:/Ambigo/ambigo-ops-console/node_modules/vite/dist/node/chunks/config.js:28968:19)
+      at async TransformPluginContext.resolve (file:///D:/Ambigo/ambigo-ops-console/node_modules/vite/dist/node/chunks/config.js:29180:13)
+      at async normalizeUrl (file:///D:/Ambigo/ambigo-ops-console/node_modules/vite/dist/node/chunks/config.js:27362:22)
+      at async file:///D:/Ambigo/ambigo-ops-console/node_modules/vite/dist/node/chunks/config.js:27428:32
+      at async Promise.all (index 4)
+      at async TransformPluginContext.transform (file:///D:/Ambigo/ambigo-ops-console/node_modules/vite/dist/node/chunks/config.js:27396:4)
+      at async EnvironmentPluginContainer.transform (file:///D:/Ambigo/ambigo-ops-console/node_modules/vite/dist/node/chunks/config.js:29048:14)
+      at async loadAndTransform (file:///D:/Ambigo/ambigo-ops-console/node_modules/vite/dist/node/chunks/config.js:22914:26)
+[2m11:14:18 pm[22m [31m[1m[vite][22m[39m [31m[2m(client)[22m[39m Pre-transform error: Missing "./SideNavSection" specifier in "@astryxdesign/core" package
+  Plugin: [35mvite:import-analysis[39m
+  File: [36mD:/Ambigo/ambigo-ops-console/src/App.jsx[39m:4:31
+[33m  4  |  import { AppShell } from "@astryxdesign/core/AppShell";
+  5  |  import { SideNav } from "@astryxdesign/core/SideNav";
+  6  |  import { SideNavSection } from "@astryxdesign/core/SideNavSection";
+     |                                  ^
+  7  |  import { SideNavItem } from "@astryxdesign/core/SideNavItem";
+  8  |  import { TopNav } from "@astryxdesign/core/TopNav";[39m
+[2m11:23:46 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/styles.css[22m
+[2m11:45:00 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.jsx[22m
+[2m11:45:19 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.jsx[22m
+[2m11:45:47 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/main.jsx[22m
+[2m11:46:39 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/styles.css[22m
+[2m11:46:54 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32m✨ new dependencies optimized: [33m@astryxdesign/core/IconButton, @astryxdesign/core/Avatar, @astryxdesign/core/Tooltip, @astryxdesign/core/Dialog, @astryxdesign/core/TextInput, @astryxdesign/core/Stack, @astryxdesign/core/CheckboxInput, @astryxdesign/core/Drawer, @astryxdesign/core/SegmentedControl, @astryxdesign/core/Toast, @astryxdesign/core/Slider, @astryxdesign/core/TextArea, @astryxdesign/core/Selector[32m[39m
+[2m11:46:54 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32m✨ optimized dependencies changed. reloading[39m
+[2m11:48:24 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/Dashboard.jsx[22m
+[2m11:48:24 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/Dashboard.jsx[22m
+[2m11:48:24 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/styles.css[22m
+[2m11:49:04 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.jsx[22m
+[2m11:58:45 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/store.jsx, /src/App.jsx, /src/pages/Dashboard.jsx, /src/pages/Approvals.jsx, /src/pages/Operations.jsx, /src/pages/Customers.jsx, /src/pages/Insights.jsx, /src/pages/LiveMap.jsx, /src/pages/Fleet.jsx, /src/ui.jsx, /src/pages/Admin.jsx, /src/pages/Bookings.jsx, /src/charts.jsx[22m
+[2m11:58:45 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [33mhmr invalidate [39m[2m/src/store.jsx[22m Could not Fast Refresh ("useStore" export is incompatible). Learn more at https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#consistent-components-exports
+[2m11:58:45 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/main.jsx, /src/App.jsx, /src/pages/Dashboard.jsx, /src/pages/Approvals.jsx, /src/pages/Operations.jsx, /src/pages/Customers.jsx, /src/pages/Insights.jsx, /src/pages/LiveMap.jsx, /src/pages/Fleet.jsx, /src/pages/Admin.jsx, /src/pages/Bookings.jsx[22m
+[2m11:58:45 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [33mhmr invalidate [39m[2m/src/ui.jsx[22m Could not Fast Refresh ("fmtDate" export is incompatible). Learn more at https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#consistent-components-exports
+[2m11:58:45 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/store.jsx, /src/App.jsx, /src/pages/Dashboard.jsx, /src/pages/Approvals.jsx, /src/pages/Operations.jsx, /src/pages/Customers.jsx, /src/pages/Insights.jsx, /src/pages/LiveMap.jsx, /src/pages/Fleet.jsx, /src/pages/Admin.jsx, /src/pages/Bookings.jsx, /src/pages/common.jsx[22m
+[2m11:58:45 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [33mhmr invalidate [39m[2m/src/main.jsx[22m Could not Fast Refresh ("true" export is incompatible). Learn more at https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#consistent-components-exports
+[2m11:58:45 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2msrc/main.jsx[22m
+[2m11:59:17 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/Operations.jsx[22m
+[2m11:59:26 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/Operations.jsx[22m
+[2m11:59:58 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/Admin.jsx[22m
+[2m12:00:10 am[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/Customers.jsx[22m
+[2m12:04:59 am[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/ui.jsx[22m
+[2m12:04:59 am[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [33mhmr invalidate [39m[2m/src/ui.jsx[22m Could not Fast Refresh ("fmtDate" export is incompatible). Learn more at https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#consistent-components-exports
+[2m12:04:59 am[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/store.jsx, /src/App.jsx, /src/pages/Dashboard.jsx, /src/pages/Approvals.jsx, /src/pages/Operations.jsx, /src/pages/Customers.jsx, /src/pages/Insights.jsx, /src/pages/LiveMap.jsx, /src/pages/Fleet.jsx, /src/pages/Admin.jsx, /src/pages/Bookings.jsx, /src/pages/common.jsx[22m
+[2m12:04:59 am[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [33mhmr invalidate [39m[2m/src/store.jsx[22m Could not Fast Refresh ("useStore" export is incompatible). Learn more at https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#consistent-components-exports
+[2m12:04:59 am[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/main.jsx, /src/App.jsx, /src/pages/Dashboard.jsx, /src/pages/Approvals.jsx, /src/pages/Operations.jsx, /src/pages/Customers.jsx, /src/pages/Insights.jsx, /src/pages/LiveMap.jsx, /src/pages/Fleet.jsx, /src/pages/Admin.jsx, /src/pages/Bookings.jsx[22m
+[2m12:04:59 am[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [33mhmr invalidate [39m[2m/src/main.jsx[22m Could not Fast Refresh ("true" export is incompatible). Learn more at https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#consistent-components-exports
+[2m12:04:59 am[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2msrc/main.jsx[22m
+[2m12:07:23 am[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/Dashboard.jsx[22m
+[2m12:07:23 am[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/Dashboard.jsx[22m
+[2m12:07:24 am[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/LiveMap.jsx[22m
+[2m12:11:42 am[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/main.jsx[22m
+[2m12:11:42 am[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [33mhmr invalidate [39m[2m/src/main.jsx[22m Could not Fast Refresh ("true" export is incompatible). Learn more at https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#consistent-components-exports
+[2m12:11:42 am[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2msrc/main.jsx[22m
+[2m12:12:26 am[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/styles.css[22m

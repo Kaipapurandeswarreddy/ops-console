@@ -1,0 +1,12 @@
+{
+  "text": "Skip to content\nApprovals\nSearch pages, actions…\n⌘K\nAmbigo\nOps Console\nOverview\nDashboard\nLive Map\nOperations\nBookings\nApprovals\n53\nPromo Offers\nSOS & Safety\nFleet\nDrivers\nAmbulance Types\nHospitals\nOnboarding\nCustomers\nUsers\nReferrals\nFeedback\nInsights\nAnalytics\nHospital service areas\nAdministration\nStaff & Roles\nAudit Log\nSettings\nAdmin operations\nOPERATIONS\nApprovals\nDriver onboarding and hospital partner signups. Decisions apply on the backend immediately; refresh to check for new applications.\nPOST /api/v2/admin/drivers/unverified/list · POST /api/v2/admin/hospitals/pending/list\nLive endpoint\nDriver applications\n51\nawaiting document review\nHospital applications\n2\nawaiting review\nDrivers (51)\nHospitals (2)\nRefresh\nQA Partner 2\npending\nAPPLICATION ID\nqa-hospital-app-2\nCITY\nQA City\nADDRESS\nQA Partner address 2\nOFFICIAL NUMBER\n000000012\nMD NUMBER\n000000002\nEMAIL\npartner-2@example.invalid\nSUBMITTED\n1 Jan 2026\nApprove\nReject\nQA Partner 3\npending\nAPPLICATION ID\nqa-hospital-app-3\nCITY\nQA City\nADDRESS\nQA Partner address 3\nOFFICIAL NUMBER\n000000013\nMD NUMBER\n000000003\nEMAIL\npartner-3@example.invalid\nSUBMITTED\n1 Jan 2026\nApprove\nReject\nQA Applicant 002 rejected\nQA Partner 1 approved\nQA Partner 1 approved",
+  "dialogs": [],
+  "fields": [
+    {
+      "label": [
+        "Search commands"
+      ],
+      "value": ""
+    }
+  ]
+}

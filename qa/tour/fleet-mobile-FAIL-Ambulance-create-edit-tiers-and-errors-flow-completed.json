@@ -1,0 +1,80 @@
+{
+  "text": "Skip to content\nAmbulance Types\nFLEET\nAmbulance Types\nClinical tiers, tiered pricing and payout shares.\nNew type\nGET /api/v2/admin/ambulance_types\nLive endpoint\nQA BLS\nQA-TYPE-\nHelper included\nOTP required\nBase fare\n₹1,500\nDriver share\n90%\nListing threshold\n20\nPricing tiers\nUp to 10 km\n₹30/km\nUp to 100 km\n₹20/km\nDelete type\nQA Advanced\nQA-TYPE-\nNo helper\nNo OTP\nBase fare\n₹2,500.5\nDriver share\n85.5%\nListing threshold\n30\nPricing tiers\nUp to 10 km\n₹35.5/km\nUp to 100 km\n₹20/km\nDelete type\nEdit QA BLS\nEach tier charges the distance up to its upper limit. Beyond the final limit, this backend adds no further distance charge.\nName\n∙ Required\nHelper included\nOTP required\nBase fare (₹)\n∙ Required\nDriver share (%)\n∙ Required\nListing threshold\n∙ Required\nPricing tiers (upper distance in km → ₹/km within that tier)\nTier 1 — threshold (km)\nTier 1 — cost per km (₹)\nTier 2 — threshold (km)\nTier 2 — cost per km (₹)\nAdd tier\nPhoto URL (optional)\nCancel\nSave changes\nSynthetic ambulance create failed\nAmbigo\nOps Console\nOverview\nDashboard\nLive Map\nOperations\nBookings\nApprovals\n56\nPromo Offers\nSOS & Safety\nFleet\nDrivers\nAmbulance Types\nHospitals\nOnboarding\nCustomers\nUsers\nReferrals\nFeedback\nInsights\nAnalytics\nHospital service areas\nAdministration\nStaff & Roles\nAudit Log\nSettings\nAdmin operations",
+  "dialogs": [
+    "Edit QA BLS\nEach tier charges the distance up to its upper limit. Beyond the final limit, this backend adds no further distance charge.\nName\n∙ Required\nHelper included\nOTP required\nBase fare (₹)\n∙ Required\nDriver share (%)\n∙ Required\nListing threshold\n∙ Required\nPricing tiers (upper distance in km → ₹/km within that tier)\nTier 1 — threshold (km)\nTier 1 — cost per km (₹)\nTier 2 — threshold (km)\nTier 2 — cost per km (₹)\nAdd tier\nPhoto URL (optional)\nCancel\nSave changes\nSynthetic ambulance create failed"
+  ],
+  "fields": [
+    {
+      "label": [
+        "Name\n∙ Required"
+      ],
+      "value": "QA BLS"
+    },
+    {
+      "label": [
+        "Helper included"
+      ],
+      "value": "on"
+    },
+    {
+      "label": [
+        "OTP required"
+      ],
+      "value": "on"
+    },
+    {
+      "label": [
+        "Base fare (₹)\n∙ Required"
+      ],
+      "value": "0"
+    },
+    {
+      "label": [
+        "Driver share (%)\n∙ Required"
+      ],
+      "value": "90"
+    },
+    {
+      "label": [
+        "Listing threshold\n∙ Required"
+      ],
+      "value": "20"
+    },
+    {
+      "label": [
+        "Tier 1 — threshold (km)"
+      ],
+      "value": "10"
+    },
+    {
+      "label": [
+        "Tier 1 — cost per km (₹)"
+      ],
+      "value": "30"
+    },
+    {
+      "label": [
+        "Tier 2 — threshold (km)"
+      ],
+      "value": "100"
+    },
+    {
+      "label": [
+        "Tier 2 — cost per km (₹)"
+      ],
+      "value": "20"
+    },
+    {
+      "label": [
+        "Photo URL (optional)"
+      ],
+      "value": ""
+    },
+    {
+      "label": [
+        "Search commands"
+      ],
+      "value": ""
+    }
+  ]
+}

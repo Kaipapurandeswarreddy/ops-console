@@ -1,0 +1,178 @@
+{
+  "text": "Skip to content\nFeedback\nCUSTOMERS\nFeedback\nRead-only rider ratings and verbatim comments. Search by names, IDs, rating or comment.\nRefresh\nPOST /api/v2/admin/feedback/list\nLive endpoint\nSearch\n1 of 9\nCustomer\n\tDriver\n\tRating\n\tComment\tRide ID\n\tCreated\n\t\nQA Reviewer 1\tQA Driver 1\t4.5 / 5\tExact fractional score 4.5 Second line stays verbatim.\tsynthetic-ride-1\t5/1/2026, 8:30:00 am\t\nView\nFeedback from QA Reviewer 1\nsynthetic-feedback-1\nFEEDBACK ID\nsynthetic-feedback-1\nUSER NAME\nQA Reviewer 1\nUSER ID\nsynthetic-user-1\nDRIVER NAME\nQA Driver 1\nDRIVER ID\nsynthetic-driver-1\nRIDE ID\nsynthetic-ride-1\nEXACT RATING\n4.5 / 5\nCOMMENT\nExact fractional score 4.5\nSecond line stays verbatim.\nCREATED\n5/1/2026, 8:30:00 am\nSummary covers all loaded feedback; search filters the table only. 5 valid ratings from 9 records.\nAverage rating\n3.40\nOut of 5\nSatisfaction\n40%\nRated 4 or higher\nNeeds attention\n1\nRated 2 or lower\nRating distribution (exact-value ranges)\n5\n1\n4–<5\n1\n3–<4\n1\n2–<3\n1\n1–<2\n1\nAmbigo\nOps Console\nOverview\nDashboard\nLive Map\nOperations\nBookings\nApprovals\n3\nPromo Offers\nSOS & Safety\nFleet\nDrivers\nAmbulance Types\nHospitals\nOnboarding\nCustomers\nUsers\nReferrals\nFeedback\nInsights\nAnalytics\nHospital service areas\nAdministration\nStaff & Roles\nAudit Log\nSettings\nAdmin operations",
+  "inputs": [
+    {
+      "labels": [
+        "Search"
+      ],
+      "value": "Exact fractional score",
+      "checked": false,
+      "invalid": null
+    },
+    {
+      "labels": [
+        "Search commands"
+      ],
+      "value": "",
+      "checked": false,
+      "invalid": null
+    }
+  ],
+  "buttons": [
+    {
+      "text": "",
+      "label": "Search",
+      "disabled": false
+    },
+    {
+      "text": "",
+      "label": "Toggle theme",
+      "disabled": false
+    },
+    {
+      "text": "",
+      "label": "Mute sound",
+      "disabled": false
+    },
+    {
+      "text": "",
+      "label": "Sign out",
+      "disabled": false
+    },
+    {
+      "text": "",
+      "label": "Open navigation",
+      "disabled": false
+    },
+    {
+      "text": "Refresh",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Customer",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Driver",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Rating",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Ride ID",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Created",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "View",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "",
+      "label": "Close",
+      "disabled": false
+    },
+    {
+      "text": "Dashboard",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Live Map",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Bookings",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Approvals3",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Promo Offers",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "SOS & Safety",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Drivers",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Ambulance Types",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Hospitals",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Onboarding",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Users",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Referrals",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Feedback",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Analytics",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Hospital service areas",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Staff & Roles",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Audit Log",
+      "label": null,
+      "disabled": false
+    },
+    {
+      "text": "Settings",
+      "label": null,
+      "disabled": false
+    }
+  ]
+}

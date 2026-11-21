@@ -1,0 +1,66 @@
+{
+  "text": "Skip to content\nAmbulance Types\nFLEET\nAmbulance Types\nClinical tiers, tiered pricing and payout shares.\nNew type\nGET /api/v2/admin/ambulance_types\nLive endpoint\nQA BLS\nQA-TYPE-\nHelper included\nOTP required\nBase fare\n₹1,500\nDriver share\n90%\nListing threshold\n20\nPricing tiers\nUp to 10 km\n₹30/km\nUp to 100 km\n₹20/km\nDelete type\nQA Advanced\nQA-TYPE-\nNo helper\nNo OTP\nBase fare\n₹2,500.5\nDriver share\n85.5%\nListing threshold\n30\nPricing tiers\nUp to 10 km\n₹35.5/km\nUp to 100 km\n₹20/km\nDelete type\nAmbigo\nOps Console\nOverview\nDashboard\nLive Map\nOperations\nBookings\nApprovals\n56\nPromo Offers\nSOS & Safety\nFleet\nDrivers\nAmbulance Types\nHospitals\nOnboarding\nCustomers\nUsers\nReferrals\nFeedback\nInsights\nAnalytics\nHospital service areas\nAdministration\nStaff & Roles\nAudit Log\nSettings\nAdmin operations",
+  "dialogs": [],
+  "fields": [
+    {
+      "label": [
+        "Name ∙ Required"
+      ],
+      "value": ""
+    },
+    {
+      "label": [
+        "Helper included"
+      ],
+      "value": "on"
+    },
+    {
+      "label": [
+        "OTP required"
+      ],
+      "value": "on"
+    },
+    {
+      "label": [
+        "Base fare (₹) ∙ Required"
+      ],
+      "value": ""
+    },
+    {
+      "label": [
+        "Driver share (%) ∙ Required"
+      ],
+      "value": ""
+    },
+    {
+      "label": [
+        "Listing threshold ∙ Required"
+      ],
+      "value": ""
+    },
+    {
+      "label": [
+        "Tier 1 — threshold (km)"
+      ],
+      "value": ""
+    },
+    {
+      "label": [
+        "Tier 1 — cost per km (₹)"
+      ],
+      "value": ""
+    },
+    {
+      "label": [
+        "Photo URL (optional)"
+      ],
+      "value": ""
+    },
+    {
+      "label": [
+        "Search commands"
+      ],
+      "value": ""
+    }
+  ]
+}
