@@ -1,82 +1,187 @@
 import { useEffect, useRef, useState } from 'react';
-import { getAdminSocketUrl } from './api.js';
+import { Centrifuge } from 'centrifuge';
+import { getCentrifugeUrl, getToken } from './api.js';
 
-export function useAdminSocket(onMessage, onOpen) {
+const TAB_SESSION_KEY = 'ambigo_ops_tab_session_id';
+
+function getTabSessionId() {
+  try {
+    let id = sessionStorage.getItem(TAB_SESSION_KEY);
+    if (!id) {
+      id = typeof crypto?.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `tab-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      sessionStorage.setItem(TAB_SESSION_KEY, id);
+    }
+    return id;
+  } catch {
+    return `tab-${Date.now()}`;
+  }
+}
+
+let sharedClient = null;
+let sharedUrl = '';
+let sharedConnected = false;
+let activeRefs = 0;
+let visibilityBound = false;
+
+const statusListeners = new Set();
+// channel -> { sub: Subscription, listeners: Set<{ onMessage, onGap }> }
+const channelPool = new Map();
+
+function notifyStatus(next) {
+  sharedConnected = next;
+  for (const fn of statusListeners) fn(next);
+}
+
+function handleVisibility() {
+  if (!sharedClient) return;
+  if (document.visibilityState === 'visible') {
+    if (activeRefs > 0 && getToken()) sharedClient.connect();
+  } else {
+    sharedClient.disconnect();
+  }
+}
+
+function ensureClient() {
+  const url = getCentrifugeUrl();
+  const token = getToken();
+  if (!token) return null;
+
+  if (sharedClient && sharedUrl === url) {
+    return sharedClient;
+  }
+  if (sharedClient) {
+    sharedClient.disconnect();
+    sharedClient = null;
+    channelPool.clear();
+  }
+
+  sharedUrl = url;
+  const client = new Centrifuge(url, {
+    token,
+    data: { session_id: getTabSessionId() },
+    getToken: async () => {
+      const latest = getToken();
+      if (!latest) throw new Error('No admin auth token');
+      return latest;
+    },
+  });
+
+  client.on('connected', () => notifyStatus(true));
+  client.on('disconnected', () => notifyStatus(false));
+
+  if (!visibilityBound && typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', handleVisibility);
+    visibilityBound = true;
+  }
+
+  sharedClient = client;
+  return client;
+}
+
+function acquireChannel(channel, listener) {
+  const client = ensureClient();
+  if (!client) return () => {};
+
+  activeRefs += 1;
+  let entry = channelPool.get(channel);
+  if (!entry) {
+    const sub = client.newSubscription(channel);
+    entry = { sub, listeners: new Set() };
+    sub.on('publication', (ctx) => {
+      const msg = ctx.data;
+      if (!msg) return;
+      for (const l of entry.listeners) {
+        l.onMessage?.(msg);
+      }
+    });
+    sub.on('subscribed', (ctx) => {
+      // If Centrifuge seamlessly recovered missed publications from its stream
+      // history buffer, skip redundant REST delta fetches.
+      if (ctx.wasRecovering && ctx.recovered) return;
+      for (const l of entry.listeners) {
+        l.onGap?.(ctx);
+      }
+    });
+    channelPool.set(channel, entry);
+    sub.subscribe();
+  }
+  entry.listeners.add(listener);
+
+  if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+    client.connect();
+  }
+
+  return () => {
+    activeRefs = Math.max(0, activeRefs - 1);
+    const current = channelPool.get(channel);
+    if (current) {
+      current.listeners.delete(listener);
+      if (current.listeners.size === 0) {
+        current.sub.unsubscribe();
+        sharedClient?.removeSubscription(current.sub);
+        channelPool.delete(channel);
+      }
+    }
+    if (activeRefs === 0 && sharedClient) {
+      sharedClient.disconnect();
+    }
+  };
+}
+
+export function resetCentrifugeClient() {
+  for (const [, entry] of channelPool) {
+    entry.sub.unsubscribe();
+    sharedClient?.removeSubscription(entry.sub);
+  }
+  channelPool.clear();
+  activeRefs = 0;
+  if (sharedClient) {
+    sharedClient.disconnect();
+    sharedClient = null;
+  }
+  sharedUrl = '';
+  notifyStatus(false);
+}
+
+export function useCentrifugeStatus() {
+  const [connected, setConnected] = useState(sharedConnected);
+  useEffect(() => {
+    setConnected(sharedConnected);
+    statusListeners.add(setConnected);
+    return () => { statusListeners.delete(setConnected); };
+  }, []);
+  return connected;
+}
+
+/**
+ * Subscribe to a Centrifuge channel on the shared Ops Console connection.
+ * Pass a falsy channel (e.g. `ride:${id}` only when a drawer is open) to
+ * dynamically subscribe and unsubscribe without extra WebSocket connections.
+ */
+export function useCentrifugeChannel(channel, onMessage, onGap) {
   const messageRef = useRef(onMessage);
-  const openRef = useRef(onOpen);
-  const [connected, setConnected] = useState(false);
-
+  const gapRef = useRef(onGap);
   messageRef.current = onMessage;
-  openRef.current = onOpen;
+  gapRef.current = onGap;
+
+  const connected = useCentrifugeStatus();
 
   useEffect(() => {
-    let socket = null;
-    let reconnectTimer = null;
-    let pingTimer = null;
-    let stopped = false;
-    let attempt = 0;
-
-    const clearConnection = () => {
-      clearTimeout(reconnectTimer);
-      clearInterval(pingTimer);
-      reconnectTimer = null;
-      pingTimer = null;
-      if (socket) {
-        socket.onclose = null;
-        socket.close();
-        socket = null;
-      }
-      setConnected(false);
+    if (!channel) return undefined;
+    const listener = {
+      onMessage: (msg) => messageRef.current?.(msg),
+      onGap: (ctx) => gapRef.current?.(ctx),
     };
-
-    const connect = () => {
-      if (stopped || document.visibilityState !== 'visible' || socket) return;
-      socket = new WebSocket(getAdminSocketUrl());
-      socket.onopen = () => {
-        attempt = 0;
-        setConnected(true);
-        pingTimer = window.setInterval(() => {
-          if (socket?.readyState === WebSocket.OPEN) socket.send('ping');
-        }, 25000);
-        openRef.current?.();
-      };
-      socket.onmessage = (event) => {
-        try {
-          messageRef.current?.(JSON.parse(event.data));
-        } catch {
-          // Ignore malformed messages from a closed or replaced connection.
-        }
-      };
-      socket.onerror = () => socket?.close();
-      socket.onclose = () => {
-        socket = null;
-        clearInterval(pingTimer);
-        pingTimer = null;
-        setConnected(false);
-        if (!stopped && document.visibilityState === 'visible') {
-          const delay = Math.min(1000 * (2 ** attempt), 15000);
-          attempt += 1;
-          reconnectTimer = window.setTimeout(connect, delay);
-        }
-      };
-    };
-
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        connect();
-      } else {
-        clearConnection();
-      }
-    };
-
-    document.addEventListener('visibilitychange', onVisibility);
-    connect();
-    return () => {
-      stopped = true;
-      document.removeEventListener('visibilitychange', onVisibility);
-      clearConnection();
-    };
-  }, []);
+    return acquireChannel(channel, listener);
+  }, [channel]);
 
   return connected;
+}
+
+// Backwards-compatible wrapper if any caller still expects a single-hook API.
+export function useAdminSocket(onMessage, onOpen, channels = ['admin:activity', 'admin:safety']) {
+  const primary = channels[0] || 'admin:activity';
+  return useCentrifugeChannel(primary, onMessage, onOpen);
 }

@@ -39,7 +39,7 @@ export function Analytics() {
       {error && <Panel title="Could not refresh analytics"><HStack gap={3} wrap="wrap" vAlign="center"><Text role="alert" style={{ color: 'var(--color-error)' }}>{error}{data ? ' · Showing the last successful update.' : ''}</Text><Button label="Retry" size="sm" variant="secondary" isDisabled={loading} onClick={refresh} /></HStack></Panel>}
       {!data ? (!error && <Panel title="Analytics"><Text type="supporting" role="status">Loading analytics…</Text></Panel>) : (
         <>
-          <Text type="supporting" size="sm">Updated {updatedTime(data.generated_at)} IST · Refreshes every 30 seconds while visible · Comparison includes today's partial day against a full previous period</Text>
+          <Text type="supporting" size="sm">Updated {updatedTime(data.generated_at)} IST · Updates on live ride events · Comparison includes today's partial day against a full previous period</Text>
           {totals.rides === 0 && <Panel title="No bookings in this period"><Text type="supporting">Choose a longer range to view older rides. No demo data is shown.</Text></Panel>}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 16 }}>
             <KpiCard label={`Bookings · ${range}`} value={totals.rides.toLocaleString('en-IN')} delta={changePct(totals.rides, data.prev_totals.rides)} deltaLabel="vs previous period" spark={series.rides.map((d) => d.value)} color={hue(0)} icon={I.IActivity} delay={1} />

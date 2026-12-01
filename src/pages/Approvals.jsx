@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { HStack } from '@astryxdesign/core/HStack';
 import { VStack } from '@astryxdesign/core/VStack';
 import { StackItem } from '@astryxdesign/core/Stack';
@@ -8,10 +8,11 @@ import { Badge } from '@astryxdesign/core/Badge';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { TextArea } from '@astryxdesign/core/TextArea';
+import { Selector } from '@astryxdesign/core/Selector';
 import { useToast } from '@astryxdesign/core/Toast';
 import { api } from '../api.js';
 import { useStore } from '../store.jsx';
-import { DocumentLink as DocLink } from './common.jsx';
+import { DocumentLink as DocLink, useAmbulanceTypes } from './common.jsx';
 import { PageHeader, GlassCard, StatTile, Segmented, EmptyState, DetailRow, fmtDate, sound, InitialsAvatar } from '../ui.jsx';
 import * as I from '../icons.jsx';
 import { hue } from '../data.js';
@@ -93,25 +94,76 @@ function RejectDialog({ onClose, title, kind, onConfirm, busy, error }) {
   );
 }
 
-function ApproveDriverDialog({ onClose, driver, onConfirm, busy, error }) {
+const VEHICLE_REG_RE = /^[A-Z]{2}[ -][0-9]{1,2}(?: [A-Z])?(?: [A-Z]*)? [0-9]{4}$/;
+const normalizeReg = (s) => s.trim().toUpperCase().replace(/\s+/g, ' ');
+
+function ApproveDriverDialog({ onClose, driver, onConfirm, busy, error, ambTypes = [], typeById = {} }) {
+  const [dlNumber, setDlNumber] = useState(driver.dl_number || driver.details?.dl_number || '');
+  const [rcNumber, setRcNumber] = useState(driver.rc_number || driver.details?.rc_number || '');
   const [reg, setReg] = useState(driver.vehicle_registration || '');
   const [vtype, setVtype] = useState(driver.vehicle_type || '');
+  const normalizedReg = normalizeReg(reg);
+  const regValid = normalizedReg.length > 0 && VEHICLE_REG_RE.test(normalizedReg);
+  const regInvalid = normalizedReg.length > 0 && !regValid;
+  const typeOptions = useMemo(
+    () => ambTypes.map((t) => ({ value: t._id, label: t.name || t._id })),
+    [ambTypes],
+  );
+  const recordedTypeLabel = typeById[driver.vehicle_type] || driver.vehicle_type || 'Not supplied';
+  const ready = Boolean(dlNumber.trim() && rcNumber.trim() && regValid && vtype.trim());
   const changeOpen = (open) => { if (!open && !busy) onClose(); };
   return (
-    <Dialog isOpen onOpenChange={changeOpen} width={480} purpose={busy ? 'required' : 'form'}>
-      <VStack gap={4}>
-        <DialogHeader title={`Approve ${driver.name}`} subtitle="Creates the verified driver account. Check the documents and enter the vehicle registration from the RC image." onOpenChange={busy ? undefined : changeOpen} />
+    <Dialog isOpen onOpenChange={changeOpen} width={540} purpose={busy ? 'required' : 'form'}>
+      <VStack gap={3}>
+        <DialogHeader title={`Approve ${driver.name}`} subtitle="Creates the verified driver account. Verify the documents and fill every registration field." onOpenChange={busy ? undefined : changeOpen} />
         <VStack gap={0}>
           <DetailRow icon={I.IPhone} label="Mobile">{driver.mobile || '—'}</DetailRow>
-          <DetailRow icon={I.IAmbulance} label="Recorded vehicle type">{driver.vehicle_type || 'Not supplied'}</DetailRow>
+          <DetailRow icon={I.IAmbulance} label="Recorded vehicle type">{recordedTypeLabel}</DetailRow>
         </VStack>
+        <HStack gap={2} wrap="wrap">
+          <DocLink label="Portrait" path={driver.portrait_image} />
+          <DocLink label="POI" path={driver.poi_image} />
+          <DocLink label="DL" path={driver.dl_image} />
+          <DocLink label="RC" path={driver.rc_image} />
+          <DocLink label="Ambulance front" path={driver.amb_front} />
+          <DocLink label="Ambulance inside" path={driver.amb_inside} />
+        </HStack>
+        <TextInput label="DL number" value={dlNumber} onChange={setDlNumber} placeholder="Enter driving licence number" isRequired isDisabled={busy} />
+        <TextInput label="RC number" value={rcNumber} onChange={setRcNumber} placeholder="Enter RC number" isRequired isDisabled={busy} />
         <TextInput label="Vehicle registration number" value={reg} onChange={setReg} placeholder="TS 09 AB 1234" isRequired isDisabled={busy} />
-        <TextInput label="Vehicle type (stored value / ID)" value={vtype} onChange={setVtype} placeholder="Enter the exact vehicle type value" isRequired isDisabled={busy} />
-        <Text type="supporting" size="sm">Prefilled from the application without conversion. The existing admin client uses a type ID; change this value only deliberately.</Text>
+        {regInvalid && (
+          <Text type="danger" size="sm">Enter a valid registration number (e.g. TS 09 AB 1234).</Text>
+        )}
+        {typeOptions.length > 0 ? (
+          <Selector
+            label="Ambulance type"
+            options={typeOptions}
+            value={vtype}
+            onChange={setVtype}
+            placeholder="Select an ambulance type"
+            isDisabled={busy}
+          />
+        ) : (
+          <TextInput label="Ambulance type (ID)" value={vtype} onChange={setVtype} placeholder="Enter the ambulance type ID" isRequired isDisabled={busy} />
+        )}
         <ErrorMessage error={error} />
         <HStack gap={2} hAlign="end" padding={2}>
           <Button label="Cancel" variant="ghost" isDisabled={busy} onClick={onClose} />
-          <Button label={busy ? 'Approving…' : 'Approve driver'} variant="primary" isDisabled={busy || !reg.trim() || !vtype.trim()} onClick={() => { if (!busy && reg.trim() && vtype.trim()) onConfirm(reg.trim(), vtype); }} />
+          <Button
+            label={busy ? 'Approving…' : 'Approve driver'}
+            variant="primary"
+            isDisabled={busy || !ready}
+            onClick={() => {
+              if (!busy && ready) {
+                onConfirm({
+                  dl_number: dlNumber.trim(),
+                  rc_number: rcNumber.trim(),
+                  vehicle_registration: normalizedReg,
+                  vehicle_type: vtype.trim(),
+                });
+              }
+            }}
+          />
         </HStack>
       </VStack>
     </Dialog>
@@ -146,7 +198,7 @@ function driverStatus(driver) {
   return { label: 'Not submitted', variant: 'warning' };
 }
 
-function DriversQueue({ revision, onRefresh, onReview, busy }) {
+function DriversQueue({ revision, onRefresh, onReview, busy, typeById = {} }) {
   const [position, setPosition] = useState({ revision, skip: 0 });
   // Decisions and refreshes restart pagination because removing a row shifts offsets.
   const skip = position.revision === revision ? position.skip : 0;
@@ -167,7 +219,7 @@ function DriversQueue({ revision, onRefresh, onReview, busy }) {
                 <VStack gap={0}>
                   <DetailRow icon={I.IAudit} label="Application ID">{d._id}</DetailRow>
                   <DetailRow icon={I.IPhone} label="Mobile">{d.mobile || '—'}</DetailRow>
-                  <DetailRow icon={I.IAmbulance} label="Vehicle type">{d.vehicle_type || 'Not supplied'}</DetailRow>
+                  <DetailRow icon={I.IAmbulance} label="Vehicle type">{typeById[d.vehicle_type] || d.vehicle_type || 'Not supplied'}</DetailRow>
                   {d.error_message && <DetailRow icon={I.IX} label="Rejection reason" color="var(--color-error)">{d.error_message}</DetailRow>}
                 </VStack>
                 <HStack gap={1.5} wrap="wrap">
@@ -247,6 +299,7 @@ export default function Approvals() {
   const [selection, setSelection] = useState(null);
   const [saving, setSaving] = useState(false);
   const [decisionError, setDecisionError] = useState('');
+  const { types: ambTypes, typeById } = useAmbulanceTypes();
   const pending = useRef(false);
   const mounted = useRef(false);
 
@@ -327,14 +380,31 @@ export default function Approvals() {
     }
   };
 
-  const approveDriver = (reg, vtype) => {
-    if (selection?.kind !== 'drivers' || selection.action !== 'approve' || !reg.trim() || !vtype.trim()) return;
+  const approveDriver = ({ dl_number, rc_number, vehicle_registration, vehicle_type }) => {
+    if (selection?.kind !== 'drivers' || selection.action !== 'approve') return;
+    if (!dl_number?.trim() || !rc_number?.trim() || !vehicle_registration?.trim() || !vehicle_type?.trim()) return;
     const d = selection.record;
-    return decide(`${DRIVER_QUEUE}/accept`, {
-      _id: d._id, name: d.name, mobile: d.mobile, vehicle_type: vtype, vehicle_registration: reg.trim(),
+    const body = {
+      _id: d._id,
+      name: d.name,
+      mobile: d.mobile,
       photo: d.portrait_image,
-      details: { poi_image: d.poi_image, rc_image: d.rc_image, dl_image: d.dl_image, amb_front: d.amb_front, amb_inside: d.amb_inside },
-    });
+      vehicle_type: vehicle_type.trim(),
+      vehicle_registration: vehicle_registration.trim(),
+      details: {
+        poi_image: d.poi_image,
+        rc_number: rc_number.trim(),
+        rc_image: d.rc_image,
+        dl_number: dl_number.trim(),
+        dl_image: d.dl_image,
+        amb_front: d.amb_front,
+        amb_inside: d.amb_inside,
+      },
+    };
+    if (d.location != null) body.location = d.location;
+    if (d.fcm_token) body.fcm_token = d.fcm_token;
+    if (d.jwt_token) body.jwt_token = d.jwt_token;
+    return decide(`${DRIVER_QUEUE}/accept`, body);
   };
   const approveHospital = () => {
     if (selection?.kind !== 'hospitals' || selection.action !== 'approve') return;
@@ -375,10 +445,10 @@ export default function Approvals() {
           <Button label={countsLoading ? 'Refreshing…' : 'Refresh'} size="sm" variant="ghost" icon={<I.IRefresh size={15} />} isDisabled={saving || countsLoading} onClick={refresh} />
         </HStack>
       </GlassCard>
-      {tab === 'drivers' ? <DriversQueue {...queueProps} /> : <HospitalsQueue {...queueProps} />}
+      {tab === 'drivers' ? <DriversQueue {...queueProps} typeById={typeById} /> : <HospitalsQueue {...queueProps} />}
       {selection?.action === 'reject' && <RejectDialog {...dialogProps} kind={selection.kind} title={selection.record.name} onConfirm={reject} />}
       {selection?.action === 'approve' && (selection.kind === 'drivers'
-        ? <ApproveDriverDialog {...dialogProps} driver={selection.record} onConfirm={approveDriver} />
+        ? <ApproveDriverDialog {...dialogProps} driver={selection.record} ambTypes={ambTypes} typeById={typeById} onConfirm={approveDriver} />
         : <ApproveHospitalDialog {...dialogProps} hospital={selection.record} onConfirm={approveHospital} />)}
     </VStack>
   );

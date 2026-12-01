@@ -10,14 +10,15 @@ export function getEnvApiBase() {
   return (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
 }
 
+const LEGACY_RENDER_URL = 'https://go-backend-viu3.onrender.com';
+
 export function getApiBase() {
   const envUrl = getEnvApiBase();
   const stored = (localStorage.getItem(API_BASE_KEY) || '').trim().replace(/\/+$/, '');
 
-  // If VITE_API_URL is configured (e.g. Render production URL) and the browser's
-  // localStorage has the stale default 'http://localhost:8080' (or is unset),
-  // prioritize the environment URL so .env changes take effect immediately.
-  if (envUrl && (!stored || stored === 'http://localhost:8080' || stored === 'https://localhost:8080')) {
+  // If VITE_API_URL is configured and browser localStorage is unset or holds
+  // an earlier default (localhost or the legacy Render host), use envUrl.
+  if (envUrl && (!stored || stored === 'http://localhost:8080' || stored === 'https://localhost:8080' || (stored === LEGACY_RENDER_URL && envUrl !== LEGACY_RENDER_URL))) {
     return envUrl;
   }
   return stored || envUrl || 'http://localhost:8080';
@@ -31,8 +32,12 @@ export function setApiBase(v) {
 }
 export function resetApiBase() { localStorage.removeItem(API_BASE_KEY); }
 export function isApiBaseOverridden() {
-  const stored = localStorage.getItem(API_BASE_KEY);
-  return Boolean(stored && stored !== 'http://localhost:8080');
+  const stored = (localStorage.getItem(API_BASE_KEY) || '').trim().replace(/\/+$/, '');
+  const envUrl = getEnvApiBase();
+  if (!stored || stored === 'http://localhost:8080' || stored === envUrl || stored === LEGACY_RENDER_URL) {
+    return false;
+  }
+  return true;
 }
 
 export function getApiKey() {
@@ -45,6 +50,14 @@ export function getAdminSocketUrl() {
   const wsProto = base.startsWith('https') ? 'wss:' : 'ws:';
   const url = new URL(`${base.replace(/^https?:/, wsProto)}/ws`);
   url.searchParams.set('token', getToken() || '');
+  url.searchParams.set('api_key', getApiKey());
+  return url.toString();
+}
+
+export function getCentrifugeUrl() {
+  const base = getApiBase();
+  const wsProto = base.startsWith('https') ? 'wss:' : 'ws:';
+  const url = new URL(`${base.replace(/^https?:/, wsProto)}/connection/websocket`);
   url.searchParams.set('api_key', getApiKey());
   return url.toString();
 }
@@ -63,7 +76,7 @@ export class ApiError extends Error {
 
 // All backend endpoints live behind the global API-key middleware, so the
 // X-API-Key header is required in addition to the admin Bearer token.
-export async function api(path, { method = 'POST', body, apiKey, signal, responseType = 'json' } = {}) {
+export async function apiWithMeta(path, { method = 'POST', body, apiKey, signal, responseType = 'json' } = {}) {
   const headers = { 'Content-Type': 'application/json' };
   const key = apiKey !== undefined ? apiKey : getApiKey();
   if (key) headers['X-API-Key'] = key;
@@ -77,7 +90,10 @@ export async function api(path, { method = 'POST', body, apiKey, signal, respons
     signal,
   });
 
-  if (res.ok && responseType === 'blob') return res.blob();
+  const serverTime = res.headers.get('X-Server-Time') || '';
+  if (res.ok && responseType === 'blob') {
+    return { data: await res.blob(), serverTime };
+  }
   let data = null;
   try { data = await res.json(); } catch { /* empty or non-JSON body */ }
 
@@ -86,5 +102,10 @@ export async function api(path, { method = 'POST', body, apiKey, signal, respons
     const detail = data && (data.detail || data.error) ? (data.detail || data.error) : `Request failed (HTTP ${res.status})`;
     throw new ApiError(detail, data && data.code, res.status);
   }
+  return { data, serverTime };
+}
+
+export async function api(path, opts) {
+  const { data } = await apiWithMeta(path, opts);
   return data;
 }

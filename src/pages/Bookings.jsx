@@ -8,7 +8,9 @@ import { Badge } from '@astryxdesign/core/Badge';
 import { Text } from '@astryxdesign/core/Text';
 import { Selector } from '@astryxdesign/core/Selector';
 import { pixel } from '@astryxdesign/core/Table';
-import { api } from '../api.js';
+import { api, apiWithMeta } from '../api.js';
+import { useCentrifugeChannel } from '../adminSocket.js';
+import { getCachedPage, setCachedPage } from '../cache/db.js';
 import { PageHeader, GlassCard, DataTable, DetailDrawer, DetailRow, SearchField, useSortFilter, fmtMoney, fmtTime, fmtDate, sound, InitialsAvatar, EmptyState } from '../ui.jsx';
 import * as I from '../icons.jsx';
 
@@ -31,28 +33,148 @@ export default function Bookings() {
   const [skip, setSkip] = useState(0);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [liveDetail, setLiveDetail] = useState(null);
   const request = useRef(null);
-  const drawer = rides?.find((r) => r._id === drawerId) || null;
-  const load = useCallback(async () => {
+  const serverTimeRef = useRef('');
+  const ridesRef = useRef(null);
+  ridesRef.current = rides;
+  const summaryDrawer = rides?.find((r) => r._id === drawerId) || null;
+  const drawer = liveDetail?.ride?._id === drawerId
+    ? { ...summaryDrawer, ...liveDetail.ride }
+    : summaryDrawer;
+
+  const load = useCallback(async (force = false) => {
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
     setBusy(true); setError('');
+    const isImmutableFilter = status === 'COMPLETED' || status === 'CANCELLED';
+    const cacheKey = isImmutableFilter ? `bookings:${status}:${skip}` : '';
+    const cacheTTL = skip > 0 ? 15 * 60 * 1000 : 3 * 60 * 1000;
     try {
-      const data = await api('/api/v2/admin/rides/list', { body: { status, limit: 100, skip }, signal: controller.signal });
-      if (!controller.signal.aborted) setRides(data || []);
+      if (cacheKey && !force) {
+        const cached = await getCachedPage(cacheKey, cacheTTL);
+        if (cached && !controller.signal.aborted) {
+          setRides(cached.data || []);
+          setBusy(false);
+          return;
+        }
+      }
+      const { data, serverTime } = await apiWithMeta('/api/v2/admin/rides/list', {
+        body: { status, limit: 100, skip },
+        signal: controller.signal,
+      });
+      if (!controller.signal.aborted) {
+        if (serverTime) serverTimeRef.current = serverTime;
+        const list = data || [];
+        if (cacheKey) await setCachedPage(cacheKey, list, list.length);
+        setRides(list);
+      }
     } catch (e) {
       if (!controller.signal.aborted) setError(e.message || 'Failed to load rides');
     } finally {
       if (!controller.signal.aborted) setBusy(false);
     }
   }, [status, skip]);
+
+  // Delta sync fetches only rides updated since the last server cursor.
+  const deltaSync = useCallback(async () => {
+    if (skip !== 0 || !serverTimeRef.current) {
+      if (skip === 0) load();
+      return;
+    }
+    try {
+      const { data, serverTime } = await apiWithMeta('/api/v2/admin/rides/list', {
+        body: { status: '', limit: 100, skip: 0, updated_since: serverTimeRef.current },
+      });
+      if (serverTime) serverTimeRef.current = serverTime;
+      if (!Array.isArray(data) || data.length === 0) return;
+      setRides((prev) => {
+        if (!prev) return prev;
+        const byId = new Map(prev.map((r) => [r._id, r]));
+        for (const item of data) {
+          if (status && item.status !== status) {
+            byId.delete(item._id);
+          } else {
+            byId.set(item._id, item);
+          }
+        }
+        return Array.from(byId.values())
+          .sort((a, b) => (Date.parse(b.time?.created_at) || 0) - (Date.parse(a.time?.created_at) || 0))
+          .slice(0, 100);
+      });
+    } catch {
+      // Keep current list on transient delta error; next event or manual refresh recovers.
+    }
+  }, [skip, status, load]);
+
   useEffect(() => {
-    setRides(null); load();
-    const t = setInterval(load, 30000);
-    window.addEventListener('focus', load);
-    return () => { request.current?.abort(); clearInterval(t); window.removeEventListener('focus', load); };
+    serverTimeRef.current = '';
+    setRides(null);
+    load();
+    return () => { request.current?.abort(); };
   }, [load]);
+
+  const onActivityMessage = useCallback((message) => {
+    if (message?.type !== 'ADMIN_ACTIVITY') return;
+    const ch = message.payload?.channel;
+    const payload = message.payload?.payload || {};
+    if (!ch || !ch.startsWith('ride:')) return;
+
+    const rid = payload.ride_id;
+    const nextStatus = payload.status || (ch === 'ride:completed' ? 'COMPLETED' : ch === 'ride:cancelled' ? 'CANCELLED' : ch === 'ride:arrived' ? 'ARRIVED' : ch === 'ride:started' ? 'IN_PROGRESS' : ch === 'ride:accepted' ? 'ASSIGNED' : ch === 'ride:requested' ? 'SEARCHING' : '');
+    if (rid && nextStatus) {
+      const exists = Boolean(ridesRef.current?.some((r) => r._id === rid));
+      if (exists) {
+        setRides((prev) => {
+          if (!prev) return prev;
+          if (status && nextStatus !== status) {
+            return prev.filter((r) => r._id !== rid);
+          }
+          return prev.map((r) => (r._id === rid ? { ...r, status: nextStatus } : r));
+        });
+      } else if (skip === 0) {
+        deltaSync();
+      }
+    } else if (skip === 0) {
+      deltaSync();
+    }
+  }, [status, skip, deltaSync]);
+
+  useCentrifugeChannel('admin:activity', onActivityMessage, deltaSync);
+
+  // Hydrate full ride details (polyline, condition history) on drawer open,
+  // then dynamically subscribe to ride:<id> over the shared Centrifuge socket.
+  const loadLiveDetail = useCallback(async (id, signal) => {
+    try {
+      const detail = await api(`/api/v2/admin/rides/${id}/live`, { method: 'GET', signal });
+      if (!signal?.aborted) setLiveDetail(detail);
+    } catch {
+      // Drawer still displays summary fields from the list row if live fetch fails.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!drawerId) {
+      setLiveDetail(null);
+      return undefined;
+    }
+    const controller = new AbortController();
+    loadLiveDetail(drawerId, controller.signal);
+    return () => controller.abort();
+  }, [drawerId, loadLiveDetail]);
+
+  const onRideChannelMessage = useCallback((message) => {
+    if (!drawerId) return;
+    const payload = message?.payload || {};
+    if (message?.type === 'RIDE_UPDATE') {
+      setLiveDetail((cur) => cur?.ride ? { ...cur, ride: { ...cur.ride, status: payload.status || cur.ride.status } } : cur);
+    } else if (['CONDITION_UPDATE', 'SOS_ALERT', 'SAFETY_ALERT_UPDATED'].includes(message?.type)) {
+      loadLiveDetail(drawerId);
+    }
+  }, [drawerId, loadLiveDetail]);
+
+  useCentrifugeChannel(drawerId ? `ride:${drawerId}` : null, onRideChannelMessage);
 
   const filtered = useMemo(() => {
     const rows = rides || [];
@@ -82,7 +204,7 @@ export default function Bookings() {
     <VStack gap={4}>
       <PageHeader eyebrow="Operations" title="Bookings" subtitle="Every ambulance ride, live from the backend — search, filter and inspect."
         endpoint="POST /api/v2/admin/rides/list" ready
-        actions={<Button label="Refresh" variant="secondary" icon={<I.IRefresh size={16} />} isDisabled={busy} onClick={() => load()} />} />
+        actions={<Button label="Refresh" variant="secondary" icon={<I.IRefresh size={16} />} isDisabled={busy} onClick={() => load(true)} />} />
 
       <GlassCard padding={3} className="lg-rise lg-rise-1">
         <HStack gap={3} vAlign="center" wrap="wrap">
@@ -94,7 +216,7 @@ export default function Bookings() {
       </GlassCard>
 
       <GlassCard padding={0} className="lg-rise lg-rise-2">
-        {error && <div style={{ padding: 32, textAlign: 'center' }}><VStack gap={3} hAlign="center"><Text style={{ color: 'var(--color-error)' }}>{error}</Text><Button label="Retry" size="sm" variant="secondary" onClick={() => load()} /></VStack></div>}
+        {error && <div style={{ padding: 32, textAlign: 'center' }}><VStack gap={3} hAlign="center"><Text style={{ color: 'var(--color-error)' }}>{error}</Text><Button label="Retry" size="sm" variant="secondary" onClick={() => load(true)} /></VStack></div>}
         {!error && rides === null && <div style={{ padding: 40, textAlign: 'center' }}><Text type="supporting">Loading rides…</Text></div>}
         {!error && rides !== null && rides.length === 0 && (
           <div style={{ padding: 24 }}><EmptyState icon={I.IBookings} title="No rides yet" subtitle="Rides created by users appear here as soon as they are requested." /></div>

@@ -420,14 +420,14 @@ export default function Login({ onLogin }) {
           <div style={{ borderTop: '1px solid var(--color-border)', paddingTop: 12, marginTop: 4 }}>
             {showServerConfig ? (
               <VStack gap={2}>
-                <TextInput label="API Endpoint URL" value={apiBase} onChange={setApiBaseState} placeholder="https://go-backend-viu3.onrender.com" size="sm" width="100%" />
+                <TextInput label="API Endpoint URL" value={apiBase} onChange={setApiBaseState} placeholder="https://go-backend-1-7gdj.onrender.com" size="sm" width="100%" />
                 <HStack gap={1} vAlign="center" wrap="wrap">
                   <Button
                     label="Render Cloud"
                     size="xs"
                     variant={apiBase.includes('onrender.com') ? 'primary' : 'secondary'}
                     onClick={() => {
-                      const url = 'https://go-backend-viu3.onrender.com';
+                      const url = 'https://go-backend-1-7gdj.onrender.com';
                       setApiBaseState(url);
                       setApiBase(url);
                     }}

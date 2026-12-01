@@ -1,12 +1,15 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { api } from '../api.js';
+import { getCachedPage, setCachedPage } from '../cache/db.js';
 import { HStack } from '@astryxdesign/core/HStack';
 import { VStack } from '@astryxdesign/core/VStack';
 import { StackItem } from '@astryxdesign/core/Stack';
 import { Button } from '@astryxdesign/core/Button';
+import { IconButton } from '@astryxdesign/core/IconButton';
 import { Text } from '@astryxdesign/core/Text';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Selector } from '@astryxdesign/core/Selector';
+import { pixel, proportional } from '@astryxdesign/core/Table';
 import {
   GlassCard,
   DataTable,
@@ -24,11 +27,12 @@ import {
 } from '../ui.jsx';
 import { hue } from '../data.js';
 import * as I from '../icons.jsx';
+import { useAmbulanceTypes } from './common.jsx';
 
-const pixel = (n) => `${n}px`;
 const shortId = (id) => (id && id.length > 8 ? `${id.slice(0, 4)}…${id.slice(-4)}` : (id || '—'));
 
 export default function Finance() {
+  const { typeName } = useAmbulanceTypes();
   const [tab, setTab] = useState('ledger'); // 'ledger' | 'payments'
   const [range, setRange] = useState('30d'); // '1d' | '7d' | '30d'
 
@@ -93,10 +97,21 @@ export default function Finance() {
   }, [dateFrom]);
 
   // Load Ledger Transactions
-  const loadLedger = useCallback(async () => {
+  const loadLedger = useCallback(async (force = false) => {
     setLedgerLoading(true);
     setLedgerError('');
+    const cacheKey = `ledger:${range}:${txnType}:${ledgerStatus}:${ledgerDirection}:${ledgerQuery.trim()}:${ledgerOffset}`;
+    const cacheTTL = ledgerOffset > 0 ? 10 * 60 * 1000 : 60 * 1000;
     try {
+      if (!force) {
+        const cached = await getCachedPage(cacheKey, cacheTTL);
+        if (cached) {
+          setLedgerRows(cached.data || []);
+          setLedgerTotal(cached.total || 0);
+          setLedgerLoading(false);
+          return;
+        }
+      }
       const body = {
         date_from: dateFrom,
         txn_type: txnType === 'all' ? '' : txnType,
@@ -111,6 +126,7 @@ export default function Finance() {
         body,
       });
       if (res && Array.isArray(res.data)) {
+        await setCachedPage(cacheKey, res.data, res.total || 0);
         setLedgerRows(res.data);
         setLedgerTotal(res.total || 0);
       } else {
@@ -122,13 +138,24 @@ export default function Finance() {
     } finally {
       setLedgerLoading(false);
     }
-  }, [dateFrom, txnType, ledgerStatus, ledgerDirection, ledgerQuery, ledgerOffset]);
+  }, [range, dateFrom, txnType, ledgerStatus, ledgerDirection, ledgerQuery, ledgerOffset]);
 
   // Load Ride Payments
-  const loadPayments = useCallback(async () => {
+  const loadPayments = useCallback(async (force = false) => {
     setPaymentLoading(true);
     setPaymentError('');
+    const cacheKey = `payments:${range}:${payMode}:${payStatus}:${paymentQuery.trim()}:${paymentOffset}`;
+    const cacheTTL = paymentOffset > 0 ? 10 * 60 * 1000 : 60 * 1000;
     try {
+      if (!force) {
+        const cached = await getCachedPage(cacheKey, cacheTTL);
+        if (cached) {
+          setPaymentRows(cached.data || []);
+          setPaymentTotal(cached.total || 0);
+          setPaymentLoading(false);
+          return;
+        }
+      }
       const body = {
         date_from: dateFrom,
         payment_mode: payMode === 'all' ? '' : payMode,
@@ -144,6 +171,7 @@ export default function Finance() {
         body,
       });
       if (res && Array.isArray(res.data)) {
+        await setCachedPage(cacheKey, res.data, res.total || 0);
         setPaymentRows(res.data);
         setPaymentTotal(res.total || 0);
       } else {
@@ -155,7 +183,7 @@ export default function Finance() {
     } finally {
       setPaymentLoading(false);
     }
-  }, [dateFrom, payMode, payStatus, paymentQuery, paymentOffset]);
+  }, [range, dateFrom, payMode, payStatus, paymentQuery, paymentOffset]);
 
   // Trigger loads on range/filter changes
   useEffect(() => {
@@ -262,7 +290,7 @@ export default function Finance() {
     {
       key: 'created_at',
       header: 'Time',
-      width: pixel(130),
+      width: pixel(115),
       render: (r) => (
         <VStack gap={0}>
           <Text size="sm" weight="medium">{fmtDate(r.created_at)}</Text>
@@ -273,15 +301,16 @@ export default function Finance() {
     {
       key: 'driver_name',
       header: 'Driver & Vehicle',
+      width: proportional(1, { minWidth: 230 }),
       render: (r) => (
         <HStack gap={2} vAlign="center">
           <InitialsAvatar name={r.driver_name} size="sm" />
           <VStack gap={0}>
             <Text size="sm" weight="medium">{r.driver_name}</Text>
-            <HStack gap={1} vAlign="center">
+            <HStack gap={1} vAlign="center" wrap="wrap">
               <Text size="xs" type="supporting">{r.driver_mobile}</Text>
               {r.vehicle_registration && <Text size="xs" type="code">· {r.vehicle_registration}</Text>}
-              {r.vehicle_type && <TypeBadge type={r.vehicle_type} />}
+              {r.vehicle_type && <TypeBadge type={typeName(r.vehicle_type)} />}
             </HStack>
           </VStack>
         </HStack>
@@ -290,14 +319,14 @@ export default function Finance() {
     {
       key: 'txn_type',
       header: 'Type',
-      width: pixel(130),
+      width: pixel(120),
       render: (r) => renderTxnType(r.txn_type),
     },
     {
       key: 'amount',
       header: 'Amount',
       align: 'end',
-      width: pixel(130),
+      width: pixel(135),
       render: (r) => {
         const isCredit = r.direction === 'credit';
         return (
@@ -322,12 +351,13 @@ export default function Finance() {
     {
       key: 'status',
       header: 'Status',
-      width: pixel(100),
+      width: pixel(96),
       render: (r) => renderTxnStatus(r.status),
     },
     {
       key: 'ref',
       header: 'Reference / UTR',
+      width: pixel(125),
       render: (r) => (
         <VStack gap={0}>
           <Text size="xs" type="code">
@@ -344,11 +374,12 @@ export default function Finance() {
     {
       key: '__open',
       header: '',
-      width: pixel(70),
+      width: pixel(56),
       align: 'end',
       render: (r) => (
-        <Button
-          label="View"
+        <IconButton
+          label="View transaction"
+          icon={<I.IEye size={16} />}
           size="sm"
           variant="ghost"
           onClick={() => {
@@ -365,7 +396,7 @@ export default function Finance() {
     {
       key: 'created_at',
       header: 'Time',
-      width: pixel(130),
+      width: pixel(115),
       render: (p) => (
         <VStack gap={0}>
           <Text size="sm" weight="medium">{fmtDate(p.created_at)}</Text>
@@ -376,7 +407,7 @@ export default function Finance() {
     {
       key: 'ride_id',
       header: 'Ride',
-      width: pixel(140),
+      width: pixel(115),
       render: (p) => (
         <VStack gap={0}>
           <Text size="sm" type="code" weight="medium">{shortId(p.ride_id)}</Text>
@@ -387,6 +418,7 @@ export default function Finance() {
     {
       key: 'user_name',
       header: 'Passenger',
+      width: proportional(1, { minWidth: 140 }),
       render: (p) => (
         <VStack gap={0}>
           <Text size="sm" weight="medium">{p.user_name}</Text>
@@ -397,6 +429,7 @@ export default function Finance() {
     {
       key: 'driver_name',
       header: 'Driver',
+      width: proportional(1, { minWidth: 140 }),
       render: (p) => (
         <VStack gap={0}>
           <Text size="sm" weight="medium">{p.driver_name}</Text>
@@ -408,7 +441,7 @@ export default function Finance() {
       key: 'charged_amount',
       header: 'Fare Breakdown',
       align: 'end',
-      width: pixel(150),
+      width: pixel(175),
       render: (p) => (
         <VStack gap={0} hAlign="end">
           <Text size="sm" weight="semibold" className="lg-tnum">
@@ -423,7 +456,7 @@ export default function Finance() {
     {
       key: 'payment_mode',
       header: 'Mode',
-      width: pixel(100),
+      width: pixel(88),
       render: (p) => (
         <Badge
           label={p.payment_mode === 'online' ? 'Online' : 'Cash'}
@@ -434,7 +467,7 @@ export default function Finance() {
     {
       key: 'paid',
       header: 'Settlement',
-      width: pixel(100),
+      width: pixel(92),
       render: (p) => (
         <Badge
           label={p.paid ? 'Paid' : 'Unpaid'}
@@ -445,11 +478,12 @@ export default function Finance() {
     {
       key: '__open',
       header: '',
-      width: pixel(70),
+      width: pixel(56),
       align: 'end',
       render: (p) => (
-        <Button
-          label="View"
+        <IconButton
+          label="View payment"
+          icon={<I.IEye size={16} />}
           size="sm"
           variant="ghost"
           onClick={() => {
@@ -504,8 +538,8 @@ export default function Finance() {
               onClick={() => {
                 sound.play('tap');
                 loadSummary();
-                if (tab === 'ledger') loadLedger();
-                if (tab === 'payments') loadPayments();
+                if (tab === 'ledger') loadLedger(true);
+                if (tab === 'payments') loadPayments(true);
               }}
             />
           </HStack>
@@ -665,7 +699,7 @@ export default function Finance() {
             <GlassCard padding={3}>
               <HStack gap={2} vAlign="center">
                 <Text style={{ color: 'var(--color-error)' }}>{ledgerError}</Text>
-                <Button label="Retry" size="sm" variant="secondary" onClick={loadLedger} />
+                <Button label="Retry" size="sm" variant="secondary" onClick={() => loadLedger(true)} />
               </HStack>
             </GlassCard>
           )}
@@ -769,7 +803,7 @@ export default function Finance() {
             <GlassCard padding={3}>
               <HStack gap={2} vAlign="center">
                 <Text style={{ color: 'var(--color-error)' }}>{paymentError}</Text>
-                <Button label="Retry" size="sm" variant="secondary" onClick={loadPayments} />
+                <Button label="Retry" size="sm" variant="secondary" onClick={() => loadPayments(true)} />
               </HStack>
             </GlassCard>
           )}
@@ -858,7 +892,7 @@ export default function Finance() {
             </DetailRow>
             {selectedLedger.vehicle_registration && (
               <DetailRow icon={I.IAmbulance} label="Registered Vehicle">
-                <Text type="code">{selectedLedger.vehicle_registration} ({selectedLedger.vehicle_type || 'Ambulance'})</Text>
+                <Text type="code">{selectedLedger.vehicle_registration} ({typeName(selectedLedger.vehicle_type) || 'Ambulance'})</Text>
               </DetailRow>
             )}
             {selectedLedger.account_no && (

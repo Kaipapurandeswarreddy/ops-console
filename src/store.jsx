@@ -3,6 +3,8 @@ import { flushSync } from 'react-dom';
 import * as seed from './data.js';
 import { sound } from './ui.jsx';
 import { getToken, setToken as persistToken, clearToken, api } from './api.js';
+import { resetCentrifugeClient } from './adminSocket.js';
+import { clearOpsCache } from './cache/db.js';
 
 const StoreContext = createContext(null);
 const USER_KEY = 'ambigo_ops_user';
@@ -48,8 +50,10 @@ export function StoreProvider({ children }) {
   }, []);
 
   const logout = useCallback(() => {
+    resetCentrifugeClient();
     clearToken();
     try { localStorage.removeItem(USER_KEY); } catch {}
+    clearOpsCache();
     setTokenState(null);
     setCurrentUser(null);
   }, []);

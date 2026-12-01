@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { HStack } from '@astryxdesign/core/HStack';
 import { VStack } from '@astryxdesign/core/VStack';
 import { StackItem } from '@astryxdesign/core/Stack';
@@ -10,10 +10,11 @@ import { Selector } from '@astryxdesign/core/Selector';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { useToast } from '@astryxdesign/core/Toast';
-import { pixel } from '@astryxdesign/core/Table';
+import { pixel, proportional } from '@astryxdesign/core/Table';
 import { useStore } from '../store.jsx';
 import { api } from '../api.js';
-import { RecordTablePage, DocumentLink as DocLink } from './common.jsx';
+import { getCatalog, setCatalog, invalidateCatalog } from '../cache/db.js';
+import { RecordTablePage, DocumentLink as DocLink, useAmbulanceTypes } from './common.jsx';
 import { GlassCard, TypeBadge, DetailRow, InitialsAvatar, PageHeader, EmptyState, Segmented, fmtMoney, fmtDate, fmtTime, sound, parseDecimal } from '../ui.jsx';
 import * as I from '../icons.jsx';
 import { hue } from '../data.js';
@@ -56,6 +57,7 @@ function DriverRideHistory({ driverId }) {
 
 export function Drivers() {
   const toast = useToastMsg();
+  const { typeName } = useAmbulanceTypes();
   const [rows, setRows] = useState(null);
   const [total, setTotal] = useState(0);
   const [skip, setSkip] = useState(0);
@@ -119,13 +121,18 @@ export function Drivers() {
     }
   };
 
+  const displayRows = useMemo(
+    () => (rows ? rows.map((r) => ({ ...r, vehicle_type_name: typeName(r.vehicle_type) })) : null),
+    [rows, typeName],
+  );
+
   const columns = [
-    { key: '_id', header: 'ID', sortable: true, width: pixel(90), render: (r) => <Text type="code" size="sm">{shortId(r._id)}</Text> },
-    { key: 'name', header: 'Driver', sortable: true, render: (r) => <HStack gap={2} vAlign="center"><InitialsAvatar name={r.name} size="sm" /><VStack gap={0}><Text size="sm" weight="medium">{r.name}</Text><Text type="supporting" size="sm">{r.mobile}</Text></VStack></HStack> },
-    { key: 'vehicle_registration', header: 'Vehicle', sortable: true, render: (r) => <Text type="code" size="sm">{r.vehicle_registration || '—'}</Text> },
-    { key: 'vehicle_type', header: 'Type', sortable: true, width: pixel(90), render: (r) => <TypeBadge type={r.vehicle_type} /> },
-    { key: 'wallet_balance', header: 'Wallet', sortable: true, align: 'end', width: pixel(130), render: (r) => <VStack gap={0} hAlign="end"><Text size="sm" className="lg-tnum">{fmtMoney(r.wallet_balance)}</Text><Badge label={r.wallet_verified ? 'Verified' : 'Unverified'} variant={r.wallet_verified ? 'success' : 'warning'} /></VStack> },
-    { key: '__open', header: '', width: pixel(80), align: 'end' },
+    { key: '_id', header: 'ID', sortable: true, width: pixel(96), render: (r) => <Text type="code" size="sm">{shortId(r._id)}</Text> },
+    { key: 'name', header: 'Driver', sortable: true, width: proportional(2, { minWidth: 210 }), render: (r) => <HStack gap={2} vAlign="center"><InitialsAvatar name={r.name} size="sm" /><VStack gap={0}><Text size="sm" weight="medium">{r.name}</Text><Text type="supporting" size="sm">{r.mobile}</Text></VStack></HStack> },
+    { key: 'vehicle_registration', header: 'Vehicle', sortable: true, width: proportional(1.2, { minWidth: 155 }), render: (r) => <Text type="code" size="sm">{r.vehicle_registration || '—'}</Text> },
+    { key: 'vehicle_type_name', header: 'Type', sortable: true, width: proportional(1.3, { minWidth: 170 }), render: (r) => <TypeBadge type={r.vehicle_type_name} /> },
+    { key: 'wallet_balance', header: 'Wallet', sortable: true, align: 'end', width: pixel(150), render: (r) => <VStack gap={0} hAlign="end"><Text size="sm" className="lg-tnum">{fmtMoney(r.wallet_balance)}</Text><Badge label={r.wallet_verified ? 'Verified' : 'Unverified'} variant={r.wallet_verified ? 'success' : 'warning'} /></VStack> },
+    { key: '__open', header: '', width: pixel(76), align: 'end' },
   ];
 
   const pageStart = skip + 1;
@@ -138,7 +145,7 @@ export function Drivers() {
           <PageHeader eyebrow="Fleet" title="Drivers" subtitle="Verified driver accounts, wallets and documents." endpoint="POST /api/v2/admin/drivers/list" ready={false} />
           <GlassCard className="lg-rise"><div style={{ padding: 32, textAlign: 'center' }}><VStack gap={3} hAlign="center"><Text style={{ color: 'var(--color-error)' }}>{error}</Text><Button label="Retry" size="sm" variant="secondary" onClick={() => load(skip)} /></VStack></div></GlassCard>
         </>
-      ) : !rows ? (
+      ) : !displayRows ? (
         <>
           <PageHeader eyebrow="Fleet" title="Drivers" subtitle="Verified driver accounts, wallets and documents." endpoint="POST /api/v2/admin/drivers/list" ready={false} />
           <GlassCard className="lg-rise"><div style={{ padding: 40, textAlign: 'center' }}><Text type="supporting">Loading drivers…</Text></div></GlassCard>
@@ -148,17 +155,17 @@ export function Drivers() {
           {busy && <Text role="status">Refreshing drivers…</Text>}
           <RecordTablePage eyebrow="Fleet" title="Drivers" subtitle="Verified driver accounts, wallets and documents. Search and filters apply to this page of 20 drivers."
             headerActions={<Button label="Refresh" variant="secondary" isDisabled={busy || saving} onClick={load} />}
-            endpoint="POST /api/v2/admin/drivers/list" ready data={rows} idKey="_id" columns={columns}
-            searchKeys={['_id', 'name', 'mobile', 'vehicle_type', 'vehicle_registration']} initialSort={{ key: 'name', dir: 'asc' }}
+            endpoint="POST /api/v2/admin/drivers/list" ready data={displayRows} idKey="_id" columns={columns}
+            searchKeys={['_id', 'name', 'mobile', 'vehicle_type', 'vehicle_type_name', 'vehicle_registration']} initialSort={{ key: 'name', dir: 'asc' }}
             filters={[{ key: 'wallet_verified', label: 'Wallet', field: 'wallet_verified', options: [{ value: 'true', label: 'Verified' }, { value: 'false', label: 'Unverified' }] }]}
-            drawerTitle={(r) => r.name} drawerSubtitle={(r) => `${shortId(r._id)} · ${r.vehicle_type}`}
+            drawerTitle={(r) => r.name} drawerSubtitle={(r) => `${shortId(r._id)} · ${r.vehicle_type_name || r.vehicle_type || '—'}`}
             renderDrawer={(r) => (
               <VStack gap={0}>
                 <DetailRow icon={I.IUsers} label="Driver ID">{r._id}</DetailRow>
                 <DetailRow icon={I.IPhone} label="Mobile">{r.mobile}</DetailRow>
                 <DetailRow icon={I.IReferrals} label="Own referral code">{r.my_referral_code || '—'}</DetailRow>
                 <DetailRow icon={I.IReferrals} label="Referral code used">{r.referral_code || '—'}</DetailRow>
-                <DetailRow icon={I.IAmbulance} label="Vehicle / type">{r.vehicle_registration || '—'} · {r.vehicle_type}</DetailRow>
+                <DetailRow icon={I.IAmbulance} label="Vehicle / type">{r.vehicle_registration || '—'} · {r.vehicle_type_name || r.vehicle_type || '—'}</DetailRow>
                 <DetailRow icon={I.IRupee} label="Wallet balance">
                   <HStack gap={1.5} vAlign="center"><Text className="lg-tnum">{fmtMoney(r.wallet_balance)}</Text><Badge label={r.wallet_verified ? 'Verified' : 'Unverified'} variant={r.wallet_verified ? 'success' : 'warning'} /></HStack>
                 </DetailRow>
@@ -326,17 +333,28 @@ export function AmbTypes() {
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (force = false) => {
     setError('');
     try {
+      const [cached, ver] = await Promise.all([
+        force ? null : getCatalog('ambulance_types', 15 * 60 * 1000),
+        api('/api/v2/shared/updates/ambulance_types/check').catch(() => ''),
+      ]);
+      const verStr = String(ver ?? '');
+      if (cached?.fresh && (!verStr || cached.version === verStr)) {
+        setRows(cached.data);
+        return;
+      }
       const list = await api('/api/v2/admin/ambulance_types', { method: 'GET' });
-      setRows(Array.isArray(list) ? list : []);
+      const normalized = Array.isArray(list) ? list : [];
+      await setCatalog('ambulance_types', normalized, verStr);
+      setRows(normalized);
     } catch (e) {
       setError(e.message || 'Failed to load ambulance types');
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(false); }, [load]);
 
   const save = async (payload) => {
     if (busy) return;
@@ -349,9 +367,10 @@ export function AmbTypes() {
         await api('/api/v2/admin/ambulance_types', { body: payload });
         toast(`${payload.name} created`, 'success');
       }
+      await invalidateCatalog('ambulance_types');
       sound.play('success');
       setEditing(null);
-      load();
+      load(true);
     } catch (e) {
       toast(e.message || 'Save failed', 'error');
     } finally {
@@ -365,10 +384,11 @@ export function AmbTypes() {
     setBusy(true);
     try {
       await api(`/api/v2/admin/ambulance_types/${t._id}`, { method: 'DELETE' });
+      await invalidateCatalog('ambulance_types');
       sound.play('delete');
       toast(`${t.name} deleted`, 'error');
       setDeleting(null);
-      load();
+      load(true);
     } catch (e) {
       toast(e.message || 'Delete failed', 'error');
     } finally {
@@ -612,6 +632,7 @@ export function Hospitals() {
 
 export function Onboarding() {
   const { navigate } = useStore();
+  const { typeName } = useAmbulanceTypes();
   const [rows, setRows] = useState([]);
   const [skip, setSkip] = useState(0);
   const [revision, setRevision] = useState(0);
@@ -626,23 +647,27 @@ export function Onboarding() {
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [skip, revision]);
+  const displayRows = useMemo(
+    () => rows.map((r) => ({ ...r, vehicle_type_name: typeName(r.vehicle_type) })),
+    [rows, typeName],
+  );
   const columns = [
-    { key: 'name', header: 'Applicant', sortable: true },
-    { key: 'mobile', header: 'Mobile' },
-    { key: 'vehicle_type', header: 'Type', sortable: true },
-    { key: 'stage', header: 'Stage', sortable: true, render: (r) => <Badge label={r.stage} variant={r.stage === 'Rejected' ? 'error' : r.stage === 'In review' ? 'info' : 'neutral'} /> },
-    { key: '__open', header: '', width: pixel(80) },
+    { key: 'name', header: 'Applicant', sortable: true, width: proportional(1.6, { minWidth: 180 }) },
+    { key: 'mobile', header: 'Mobile', width: pixel(140) },
+    { key: 'vehicle_type_name', header: 'Type', sortable: true, width: proportional(1.2, { minWidth: 160 }), render: (r) => <TypeBadge type={r.vehicle_type_name} /> },
+    { key: 'stage', header: 'Stage', sortable: true, width: pixel(120), render: (r) => <Badge label={r.stage} variant={r.stage === 'Rejected' ? 'error' : r.stage === 'In review' ? 'info' : 'neutral'} /> },
+    { key: '__open', header: '', width: pixel(76), align: 'end' },
   ];
   return <VStack gap={4}>
     <HStack gap={2} wrap="wrap"><Button label="Review applications" onClick={() => navigate('approvals')} /><Button label="Approved drivers" variant="secondary" onClick={() => navigate('drivers')} /><StackItem size="fill" /><Button label="Refresh" variant="ghost" isDisabled={loading} onClick={() => setRevision((r) => r + 1)} /></HStack>
     {loading || error ? <><PageHeader eyebrow="Fleet" title="Onboarding" subtitle="Driver applications and document review." /><GlassCard>{error ? <><Text role="alert" style={{ color: 'var(--color-error)' }}>{error}</Text><Button label="Retry" onClick={() => setRevision((r) => r + 1)} /></> : <Text>Loading applications…</Text>}</GlassCard></>
       : <RecordTablePage eyebrow="Fleet" title="Onboarding" subtitle="Stages come from submission and rejection status. Approved accounts move to Drivers. Search applies to this page."
-        endpoint="POST /api/v2/admin/drivers/unverified/list/all" ready data={rows} idKey="_id" columns={columns} searchKeys={['_id', 'name', 'mobile', 'vehicle_type']}
+        endpoint="POST /api/v2/admin/drivers/unverified/list/all" ready data={displayRows} idKey="_id" columns={columns} searchKeys={['_id', 'name', 'mobile', 'vehicle_type', 'vehicle_type_name']}
         filters={[{ key: 'stage', label: 'Stage', field: 'stage', options: ['Pending', 'In review', 'Rejected'].map((value) => ({ value, label: value })) }]}
         drawerTitle={(r) => r.name} drawerSubtitle={(r) => r._id}
         renderDrawer={(r) => <VStack gap={0}>
           <DetailRow icon={I.IPhone} label="Mobile">{r.mobile}</DetailRow>
-          <DetailRow icon={I.IAmbulance} label="Vehicle type">{r.vehicle_type || 'Not submitted'}</DetailRow>
+          <DetailRow icon={I.IAmbulance} label="Vehicle type">{r.vehicle_type_name || r.vehicle_type || 'Not submitted'}</DetailRow>
           <DetailRow icon={I.IFlag} label="Stage">{r.stage}</DetailRow>
           {r.error_message && <DetailRow icon={I.IX} label="Rejection reason">{r.error_message}</DetailRow>}
           <HStack gap={2} wrap="wrap" padding={2}>{[['Portrait', 'portrait_image'], ['POI', 'poi_image'], ['DL', 'dl_image'], ['RC', 'rc_image'], ['Ambulance front', 'amb_front'], ['Ambulance inside', 'amb_inside']].map(([label, key]) => <DocLink key={key} label={label} path={r[key]} />)}</HStack>

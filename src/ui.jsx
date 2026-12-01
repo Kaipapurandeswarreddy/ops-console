@@ -236,7 +236,9 @@ export function StatusBadge({ status }) {
   return <Badge label={m.label} variant={m.variant} />;
 }
 export function TypeBadge({ type }) {
-  const v = type === 'ICU' ? 'purple' : type === 'ALS' ? 'orange' : 'teal';
+  if (!type) return <Text type="supporting" size="sm">—</Text>;
+  const upper = String(type).toUpperCase();
+  const v = upper.includes('ICU') ? 'purple' : upper.includes('ALS') ? 'orange' : 'teal';
   return <Badge label={type} variant={v} />;
 }
 export function PriorityBadge({ priority }) {
@@ -307,7 +309,7 @@ export function DataTable({ columns, data, idKey = 'id', selectable, selected, o
         key: c.key, align: c.align, width: c.width ?? proportional(1, { minWidth: 160 }),
         header: c.sortable ? (
           <button type="button" className="lg-sort-btn" onClick={() => { sound.play('tap'); onSort?.(c.key); }}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 5, background: 'none', border: 0, cursor: 'pointer', font: 'inherit', fontWeight: 600, color: sort?.key === c.key ? 'var(--color-text-accent)' : 'var(--color-text-secondary)', padding: 0 }}>
+            style={{ display: 'flex', width: '100%', justifyContent: c.align === 'end' ? 'flex-end' : c.align === 'center' ? 'center' : 'flex-start', alignItems: 'center', gap: 5, background: 'none', border: 0, cursor: 'pointer', font: 'inherit', fontWeight: 600, color: sort?.key === c.key ? 'var(--color-text-accent)' : 'var(--color-text-secondary)', padding: 0 }}>
             {c.header}
             <span style={{ display: 'inline-flex', opacity: sort?.key === c.key ? 1 : 0.4 }}>
               {sort?.key === c.key ? (sort.dir === 'asc' ? <I.IChevronDown size={13} /> : <I.IChevronDown size={13} style={{ transform: 'rotate(180deg)' }} />) : <I.ISort size={13} />}

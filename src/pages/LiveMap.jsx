@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import L from 'leaflet';
-import { CircleMarker, MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from 'react-leaflet';
+import { CircleMarker, MapContainer, Marker, Polyline, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { HStack } from '@astryxdesign/core/HStack';
 import { VStack } from '@astryxdesign/core/VStack';
@@ -9,7 +9,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Text } from '@astryxdesign/core/Text';
 import { Badge } from '@astryxdesign/core/Badge';
 import { api } from '../api.js';
-import { useAdminSocket } from '../adminSocket.js';
+import { useCentrifugeChannel } from '../adminSocket.js';
 import { PageHeader, GlassCard, Panel, InitialsAvatar, SearchField, Segmented, DetailDrawer, DetailRow as InspectorRow, fmtMoney, sound } from '../ui.jsx';
 import * as I from '../icons.jsx';
 import { hue } from '../data.js';
@@ -129,6 +129,39 @@ function pointCoordinates(point) {
   return Number.isFinite(lat) && Number.isFinite(lng) ? [lat, lng] : null;
 }
 
+/** Projects (lat, lng) onto the closest point along the decoded polyline segments. */
+function snapToPolyline(lat, lng, points) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Array.isArray(points) || points.length < 2) return null;
+  const cosLat = Math.cos((lat * Math.PI) / 180) || 1;
+  const px = lng * cosLat;
+  const py = lat;
+  let bestDistSq = Infinity;
+  let bestPoint = points[0];
+
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const [aLat, aLng] = points[i];
+    const [bLat, bLng] = points[i + 1];
+    const ax = aLng * cosLat;
+    const ay = aLat;
+    const bx = bLng * cosLat;
+    const by = bLat;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lenSq = dx * dx + dy * dy;
+    const t = lenSq > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq)) : 0;
+    const projLat = aLat + t * (bLat - aLat);
+    const projLng = aLng + t * (bLng - aLng);
+    const ex = projLng * cosLat - px;
+    const ey = projLat - py;
+    const distSq = ex * ex + ey * ey;
+    if (distSq < bestDistSq) {
+      bestDistSq = distSq;
+      bestPoint = [projLat, projLng];
+    }
+  }
+  return bestPoint;
+}
+
 function fullDate(value) {
   if (!value) return '—';
   return new Date(value).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
@@ -168,12 +201,41 @@ function FleetViewport({ drivers, fitRequest, focus }) {
 
 function RideViewport({ points, pickup, drop, rideId }) {
   const map = useMap();
+  const fittedRideRef = useRef('');
   useEffect(() => {
+    if (!rideId) {
+      fittedRideRef.current = '';
+      return;
+    }
     const boundsPoints = [...points, pickup, drop].filter(Boolean);
-    if (!rideId || !boundsPoints.length) return;
+    if (!boundsPoints.length || fittedRideRef.current === rideId) return;
+    fittedRideRef.current = rideId;
     if (boundsPoints.length === 1) map.flyTo(boundsPoints[0], 15, { animate: true });
     else map.fitBounds(L.latLngBounds(boundsPoints), { padding: [56, 56], maxZoom: 16, animate: true });
   }, [drop, map, pickup, points, rideId]);
+  return null;
+}
+
+function MapInteractionWatcher({ drawerOpen, onPopupChange, onClearActiveRide }) {
+  const drawerOpenRef = useRef(drawerOpen);
+  drawerOpenRef.current = drawerOpen;
+  const popupOpenRef = useRef(false);
+  useMapEvents({
+    popupopen: () => {
+      popupOpenRef.current = true;
+      onPopupChange(true);
+    },
+    popupclose: () => {
+      popupOpenRef.current = false;
+      onPopupChange(false);
+      window.setTimeout(() => {
+        if (!popupOpenRef.current && !drawerOpenRef.current) onClearActiveRide();
+      }, 0);
+    },
+    click: () => {
+      if (!drawerOpenRef.current) onClearActiveRide();
+    },
+  });
   return null;
 }
 
@@ -193,11 +255,13 @@ export default function LiveMap() {
   const [fitRequest, setFitRequest] = useState(0);
   const [focus, setFocus] = useState(null);
   const [now, setNow] = useState(Date.now());
-  const [selectedRideId, setSelectedRideId] = useState('');
+  const [activeRideId, setActiveRideId] = useState('');
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [inspector, setInspector] = useState(null);
   const [inspectorLoading, setInspectorLoading] = useState(false);
   const [inspectorError, setInspectorError] = useState('');
   const inspectorRequest = useRef(null);
+  const popupOpenRef = useRef(false);
 
   const loadFleet = useCallback(async () => {
     try {
@@ -230,15 +294,15 @@ export default function LiveMap() {
   }, []);
 
   useEffect(() => {
-    if (!selectedRideId) {
+    if (!activeRideId) {
       inspectorRequest.current?.abort();
       setInspector(null);
       setInspectorError('');
       return undefined;
     }
-    loadInspector(selectedRideId);
+    loadInspector(activeRideId);
     return () => inspectorRequest.current?.abort();
-  }, [loadInspector, selectedRideId]);
+  }, [loadInspector, activeRideId]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -268,7 +332,7 @@ export default function LiveMap() {
           return updated;
         });
       }
-      if (selectedRideId && payload.ride_id === selectedRideId && message.type === 'FLEET_LOCATION_UPDATE') {
+      if (activeRideId && payload.ride_id === activeRideId && message.type === 'FLEET_LOCATION_UPDATE') {
         setInspector((current) => current ? {
           ...current,
           driver_location: {
@@ -288,11 +352,41 @@ export default function LiveMap() {
       return;
     }
     const messageRideId = message.type === 'ADMIN_ACTIVITY' ? payload.payload?.ride_id : payload.ride_id;
-    if (selectedRideId && messageRideId === selectedRideId && ['ADMIN_ACTIVITY', 'SAFETY_ALERT_UPDATED', 'SOS_ALERT'].includes(message.type)) {
-      loadInspector(selectedRideId, true);
+    if (activeRideId && messageRideId === activeRideId && ['ADMIN_ACTIVITY', 'SAFETY_ALERT_UPDATED', 'SOS_ALERT'].includes(message.type)) {
+      loadInspector(activeRideId, true);
     }
-  }, [loadInspector, selectedRideId]);
-  const connected = useAdminSocket(onSocketMessage, loadFleet);
+  }, [loadInspector, activeRideId]);
+  const connected = useCentrifugeChannel('admin:fleet', onSocketMessage, loadFleet);
+
+  const onRideMessage = useCallback((message) => {
+    if (!activeRideId) return;
+    const payload = message.payload || {};
+    if (message.type === 'LOCATION_UPDATE' && Number.isFinite(payload.lat) && Number.isFinite(payload.lng)) {
+      setInspector((current) => current ? {
+        ...current,
+        driver_location: {
+          ...(current.driver_location || {}),
+          lat: payload.lat,
+          lng: payload.lng,
+          ride_id: activeRideId,
+          last_updated: new Date().toISOString(),
+        },
+      } : current);
+      return;
+    }
+    if (message.type === 'RIDE_UPDATE') {
+      setInspector((current) => current?.ride ? {
+        ...current,
+        ride: { ...current.ride, status: payload.status || current.ride.status },
+      } : current);
+      return;
+    }
+    if (['CONDITION_UPDATE', 'SOS_ALERT', 'SAFETY_ALERT_UPDATED'].includes(message.type)) {
+      loadInspector(activeRideId, true);
+    }
+  }, [loadInspector, activeRideId]);
+
+  useCentrifugeChannel(activeRideId ? `ride:${activeRideId}` : null, onRideMessage);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -331,17 +425,37 @@ export default function LiveMap() {
     sound.play('tap');
   };
 
+  const selectRideOnMap = (driver) => {
+    if (driver.status !== 'busy' || !driver.rideId) {
+      if (!drawerOpen) setActiveRideId('');
+      return;
+    }
+    if (activeRideId !== driver.rideId) {
+      setActiveRideId(driver.rideId);
+      setInspector(null);
+      setInspectorError('');
+    }
+    setDrawerOpen(false);
+    sound.play('tap');
+  };
+
   const inspectRide = (driver) => {
     if (driver.status !== 'busy' || !driver.rideId) return;
-    setSelectedRideId(driver.rideId);
-    setInspector(null);
-    setInspectorError('');
+    if (activeRideId !== driver.rideId) {
+      setActiveRideId(driver.rideId);
+      setInspector(null);
+      setInspectorError('');
+    }
+    setDrawerOpen(true);
     sound.play('open');
   };
 
   const closeInspector = () => {
-    setSelectedRideId('');
-    setInspector(null);
+    setDrawerOpen(false);
+    if (!popupOpenRef.current) {
+      setActiveRideId('');
+      setInspector(null);
+    }
   };
 
   return (
@@ -375,20 +489,26 @@ export default function LiveMap() {
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
           <FleetViewport drivers={filteredDrivers} fitRequest={fitRequest} focus={focus} />
-          {selectedRideId && <RideViewport points={routePoints} pickup={pickupPoint} drop={dropPoint} rideId={selectedRideId} />}
-          {routePoints.length > 1 && <Polyline positions={routePoints} pathOptions={{ color: '#3867f4', weight: 5, opacity: 0.82 }} />}
-          {pickupPoint && (
+          <MapInteractionWatcher
+            drawerOpen={drawerOpen}
+            onPopupChange={(open) => { popupOpenRef.current = open; }}
+            onClearActiveRide={() => setActiveRideId('')}
+          />
+          {activeRideId && <RideViewport points={routePoints} pickup={pickupPoint} drop={dropPoint} rideId={activeRideId} />}
+          {activeRideId && routePoints.length > 1 && <Polyline positions={routePoints} pathOptions={{ color: '#3867f4', weight: 5, opacity: 0.82 }} />}
+          {activeRideId && pickupPoint && (
             <CircleMarker center={pickupPoint} radius={8} pathOptions={{ color: '#fff', weight: 3, fillColor: '#27ae60', fillOpacity: 1 }}>
               <Popup><VStack gap={1}><Text weight="semibold">Pickup</Text><Text size="sm">{ride?.pickup_address || 'Pickup point'}</Text></VStack></Popup>
             </CircleMarker>
           )}
-          {dropPoint && (
+          {activeRideId && dropPoint && (
             <CircleMarker center={dropPoint} radius={8} pathOptions={{ color: '#fff', weight: 3, fillColor: '#c83c83', fillOpacity: 1 }}>
               <Popup><VStack gap={1}><Text weight="semibold">Destination</Text><Text size="sm">{ride?.drop_address || 'Destination'}</Text></VStack></Popup>
             </CircleMarker>
           )}
           {hospitals.map((hospital) => (
-            <Marker key={hospital.id} position={[hospital.lat, hospital.lng]} icon={hospitalIcon}>
+            <Marker key={hospital.id} position={[hospital.lat, hospital.lng]} icon={hospitalIcon}
+              eventHandlers={{ click: () => { if (!drawerOpen) setActiveRideId(''); } }}>
               <Popup>
                 <VStack gap={2}>
                   <Text weight="semibold">{hospital.name}</Text>
@@ -398,25 +518,35 @@ export default function LiveMap() {
               </Popup>
             </Marker>
           ))}
-          {filteredDrivers.map((driver) => (
-            <Marker key={driver.id} position={[driver.lat, driver.lng]} icon={driverIcons[driver.status] || driverIcons.offline}
-              eventHandlers={driver.status === 'busy' && driver.rideId ? { click: () => inspectRide(driver) } : undefined}>
-              <Popup>
-                <VStack gap={3} style={{ minWidth: 220 }}>
-                  <HStack gap={2} vAlign="center"><StackItem size="fill"><Text weight="semibold">{driver.name}</Text></StackItem><Badge label={driver.status} variant={driver.status === 'available' ? 'success' : 'orange'} /></HStack>
-                  <div className="lg-divider" />
-                  <VStack gap={2}>
-                    <DetailRow label="Driver ref">{shortRef(driver.id)}</DetailRow>
-                    <DetailRow label="Ambulance">{typeById[driver.typeId] || 'Ambulance'}</DetailRow>
-                    {driver.rideId && <DetailRow label="Active ride">{shortRef(driver.rideId)}</DetailRow>}
-                    <DetailRow label="Last GPS">{freshness(driver.updatedAt, now)}</DetailRow>
-                    <DetailRow label="Coordinates"><span className="lg-mono">{driver.lat.toFixed(5)}, {driver.lng.toFixed(5)}</span></DetailRow>
+          {filteredDrivers.map((driver) => {
+            const isActiveRide = Boolean(activeRideId && driver.rideId === activeRideId);
+            const loc = isActiveRide && inspector?.driver_location?.ride_id === driver.rideId ? inspector.driver_location : null;
+            const liveLat = Number(loc?.lat);
+            const liveLng = Number(loc?.lng);
+            const rawLat = Number.isFinite(liveLat) ? liveLat : driver.lat;
+            const rawLng = Number.isFinite(liveLng) ? liveLng : driver.lng;
+            const snappedPos = isActiveRide && routePoints.length > 1 ? snapToPolyline(rawLat, rawLng, routePoints) : null;
+            const markerPos = snappedPos || [rawLat, rawLng];
+            return (
+              <Marker key={driver.id} position={markerPos} icon={driverIcons[driver.status] || driverIcons.offline}
+                eventHandlers={{ click: () => selectRideOnMap(driver) }}>
+                <Popup>
+                  <VStack gap={3} style={{ minWidth: 220 }}>
+                    <HStack gap={2} vAlign="center"><StackItem size="fill"><Text weight="semibold">{driver.name}</Text></StackItem><Badge label={driver.status} variant={driver.status === 'available' ? 'success' : 'orange'} /></HStack>
+                    <div className="lg-divider" />
+                    <VStack gap={2}>
+                      <DetailRow label="Driver ref">{shortRef(driver.id)}</DetailRow>
+                      <DetailRow label="Ambulance">{typeById[driver.typeId] || 'Ambulance'}</DetailRow>
+                      {driver.rideId && <DetailRow label="Active ride">{shortRef(driver.rideId)}</DetailRow>}
+                      <DetailRow label="Last GPS">{freshness(loc?.last_updated || driver.updatedAt, now)}</DetailRow>
+                      <DetailRow label="Coordinates"><span className="lg-mono">{markerPos[0].toFixed(5)}, {markerPos[1].toFixed(5)}</span></DetailRow>
+                    </VStack>
+                    {driver.status === 'busy' && driver.rideId && <Button label="View live ride" size="sm" variant="primary" icon={<I.IEye size={14} />} onClick={() => inspectRide(driver)} />}
                   </VStack>
-                  {driver.status === 'busy' && driver.rideId && <Button label="View live ride" size="sm" variant="primary" icon={<I.IEye size={14} />} onClick={() => inspectRide(driver)} />}
-                </VStack>
-              </Popup>
-            </Marker>
-          ))}
+                </Popup>
+              </Marker>
+            );
+          })}
         </MapContainer>
         <HStack gap={4} wrap="wrap" padding={3} className="lg-map-legend" vAlign="center">
           {[['Available', 'lg-map-key-available'], ['Busy', 'lg-map-key-busy'], ['Hospital', 'lg-map-key-hospital']].map(([label, className]) => (
@@ -441,12 +571,12 @@ export default function LiveMap() {
         </div> : <VStack gap={1} padding={5}><Text weight="semibold">No drivers match this view</Text><Text type="supporting">Change the search or status filter, or wait for a fresh GPS ping.</Text></VStack>}
       </Panel>
 
-      <DetailDrawer open={!!selectedRideId} onClose={closeInspector}
-        title={selectedRideId ? `Live ride #${shortRef(selectedRideId)}` : ''}
+      <DetailDrawer open={drawerOpen && !!activeRideId} onClose={closeInspector}
+        title={activeRideId ? `Live ride #${shortRef(activeRideId)}` : ''}
         subtitle={inspector?.patient ? `${inspector.patient.name || 'Patient'} · ${inspector.ambulance_type?.name || 'Ambulance'}` : 'Loading live ride…'} width={520}
-        footer={<HStack gap={2}><StackItem size="fill"><Text type="supporting" size="sm">Live GPS continues through the admin WebSocket.</Text></StackItem><Button label="Refresh" size="sm" variant="secondary" icon={<I.IRefresh size={14} />} isDisabled={inspectorLoading} onClick={() => loadInspector(selectedRideId)} /></HStack>}>
+        footer={<HStack gap={2}><StackItem size="fill"><Text type="supporting" size="sm">Live GPS continues through the admin WebSocket.</Text></StackItem><Button label="Refresh" size="sm" variant="secondary" icon={<I.IRefresh size={14} />} isDisabled={inspectorLoading} onClick={() => loadInspector(activeRideId)} /></HStack>}>
         {inspectorLoading && !inspector && <VStack padding={5} hAlign="center"><Text type="supporting">Loading live ride…</Text></VStack>}
-        {inspectorError && <VStack gap={3} padding={4} className="lg-inspector-error"><Text role="alert" style={{ color: 'var(--color-error)' }}>{inspectorError}</Text><Button label="Retry" size="sm" variant="secondary" onClick={() => loadInspector(selectedRideId)} /></VStack>}
+        {inspectorError && <VStack gap={3} padding={4} className="lg-inspector-error"><Text role="alert" style={{ color: 'var(--color-error)' }}>{inspectorError}</Text><Button label="Retry" size="sm" variant="secondary" onClick={() => loadInspector(activeRideId)} /></VStack>}
         {inspector && ride && (
           <VStack gap={4}>
             <VStack gap={2} className="lg-inspector-summary">

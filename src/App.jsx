@@ -16,6 +16,7 @@ import { StackItem } from '@astryxdesign/core/Stack';
 import { useStore } from './store.jsx';
 import { Aurora, sound, useHaptic } from './ui.jsx';
 import { api, setOnUnauthorized } from './api.js';
+import { useCentrifugeChannel } from './adminSocket.js';
 import * as I from './icons.jsx';
 import { NAV, ALL_PAGES, pageMeta } from './data.js';
 import Login from './Login.jsx';
@@ -146,30 +147,44 @@ export default function App() {
 
   useEffect(() => { setOnUnauthorized(logout); }, [logout]);
 
-  // Live nav badges: pending approval queues + active rides. Polled lightly;
-  // failures keep the last known counts (backend restarts shouldn't blank them).
+  // Live nav badges: pending approval queues + active rides. Initialized once and
+  // updated via Centrifuge admin:* events instead of continuous 30s polling.
+  const loadBadges = useCallback(async () => {
+    if (!token) return;
+    try {
+      const [drvCount, hospCount, ongoing] = await Promise.all([
+        api('/api/v2/admin/drivers/unverified/counter'),
+        api('/api/v2/admin/hospitals/pending/counter'),
+        api('/api/v2/admin/rides/ongoing/count', { method: 'GET' }),
+      ]);
+      setBadges({
+        approvals: (parseInt(drvCount, 10) || 0) + (hospCount && typeof hospCount.count === 'number' ? hospCount.count : 0),
+        bookings: typeof ongoing?.total === 'number' ? ongoing.total : 0,
+      });
+    } catch { /* keep last known counts */ }
+  }, [token, setBadges]);
+
   useEffect(() => {
     if (!token) return;
-    let stop = false;
-    const load = async () => {
-      try {
-        const [drvCount, hospCount, ongoing] = await Promise.all([
-          api('/api/v2/admin/drivers/unverified/counter'),
-          api('/api/v2/admin/hospitals/pending/counter'),
-          api('/api/v2/admin/rides/ongoing/list'),
-        ]);
-        if (stop) return;
-        setBadges({
-          approvals: (parseInt(drvCount, 10) || 0) + (hospCount && typeof hospCount.count === 'number' ? hospCount.count : 0),
-          bookings: Array.isArray(ongoing) ? ongoing.length : 0,
-        });
-      } catch { /* keep last known counts */ }
-    };
-    load();
-    const t = setInterval(load, 30000);
-    window.addEventListener('ambigo-approvals-refresh', load);
-    return () => { stop = true; clearInterval(t); window.removeEventListener('ambigo-approvals-refresh', load); };
-  }, [token, setBadges]);
+    loadBadges();
+    window.addEventListener('ambigo-approvals-refresh', loadBadges);
+    return () => { window.removeEventListener('ambigo-approvals-refresh', loadBadges); };
+  }, [token, loadBadges]);
+
+  const onGlobalActivity = useCallback((message) => {
+    if (message?.type !== 'ADMIN_ACTIVITY') return;
+    const ch = message.payload?.channel;
+    if (['ride:requested', 'ride:accepted', 'ride:arrived', 'ride:started', 'ride:completed', 'ride:cancelled'].includes(ch)) {
+      loadBadges();
+    }
+  }, [loadBadges]);
+
+  const onApprovalQueueEvent = useCallback(() => {
+    loadBadges();
+  }, [loadBadges]);
+
+  useCentrifugeChannel(token ? 'admin:activity' : null, onGlobalActivity, loadBadges);
+  useCentrifugeChannel(token ? 'admin:approvals' : null, onApprovalQueueEvent, loadBadges);
 
   useEffect(() => {
     const onKey = (e) => {

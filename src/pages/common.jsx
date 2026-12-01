@@ -1,14 +1,83 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { api } from '../api.js';
+import { getCatalog, setCatalog } from '../cache/db.js';
 import { HStack } from '@astryxdesign/core/HStack';
 import { VStack } from '@astryxdesign/core/VStack';
 import { StackItem } from '@astryxdesign/core/Stack';
 import { Button } from '@astryxdesign/core/Button';
+import { IconButton } from '@astryxdesign/core/IconButton';
 import { Text } from '@astryxdesign/core/Text';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Selector } from '@astryxdesign/core/Selector';
 import { GlassCard, DataTable, DetailDrawer, SearchField, useSortFilter, PageHeader, sound } from '../ui.jsx';
+import * as I from '../icons.jsx';
+
+/** Loads the ambulance type catalog (cached in IndexedDB with version check) and exposes ID -> name lookup helpers. */
+export function useAmbulanceTypes() {
+  const [types, setTypes] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const [cached, ver] = await Promise.all([
+          getCatalog('ambulance_types', 15 * 60 * 1000),
+          api('/api/v2/shared/updates/ambulance_types/check').catch(() => ''),
+        ]);
+        const verStr = String(ver ?? '');
+        if (cached?.fresh && (!verStr || cached.version === verStr)) {
+          if (active) setTypes(Array.isArray(cached.data) ? cached.data : []);
+          return;
+        }
+        const list = await api('/api/v2/admin/ambulance_types', { method: 'GET' });
+        const normalized = Array.isArray(list) ? list : [];
+        await setCatalog('ambulance_types', normalized, verStr);
+        if (active) setTypes(normalized);
+      } catch {
+        // Callers fall back to the raw value if the catalog cannot be reached.
+      }
+    })();
+    return () => { active = false; };
+  }, []);
+
+  const typeById = useMemo(
+    () => Object.fromEntries(types.map((t) => [t._id, t.name || t._id])),
+    [types],
+  );
+  const typeName = useCallback(
+    (id) => (id ? (typeById[id] || id) : ''),
+    [typeById],
+  );
+
+  return { types, typeById, typeName };
+}
+
+function resolveMediaSource(rawPath) {
+  const raw = String(rawPath || '').trim();
+  if (!raw) return null;
+  if (raw.startsWith('data:image/')) return { directUrl: raw };
+
+  let objectPath = raw;
+  const viewIdx = raw.indexOf('api/v2/media/view');
+  if (viewIdx !== -1) {
+    const qIdx = raw.indexOf('?', viewIdx);
+    if (qIdx !== -1) {
+      const inner = new URLSearchParams(raw.slice(qIdx + 1)).get('path');
+      if (inner) objectPath = inner;
+    }
+  } else if (raw.includes('storage.googleapis.com/')) {
+    const afterHost = raw.split('storage.googleapis.com/')[1] || '';
+    const slashIdx = afterHost.indexOf('/');
+    if (slashIdx !== -1) objectPath = afterHost.slice(slashIdx + 1);
+  }
+  objectPath = objectPath.replace(/^\/+/, '');
+
+  if (!objectPath.includes('/') && !objectPath.includes('\\') && !objectPath.startsWith('http')) {
+    return { directUrl: `data:image/jpeg;base64,${objectPath.replace(/\s+/g, '')}` };
+  }
+  return { endpoint: `/api/v2/media/view?path=${encodeURIComponent(objectPath)}` };
+}
 
 export function DocumentLink({ label, path }) {
   const [open, setOpen] = useState(false);
@@ -17,11 +86,18 @@ export function DocumentLink({ label, path }) {
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!open || !path) return;
+    const resolved = resolveMediaSource(path);
+    if (!resolved) return;
+    if (resolved.directUrl) {
+      setError('');
+      setUrl(resolved.directUrl);
+      return;
+    }
     const controller = new AbortController();
     let objectUrl;
     setUrl('');
     setError('');
-    api(`/api/v2/media/view?path=${encodeURIComponent(path)}`, { method: 'GET', responseType: 'blob', signal: controller.signal })
+    api(resolved.endpoint, { method: 'GET', responseType: 'blob', signal: controller.signal })
       .then((blob) => {
         if (controller.signal.aborted) return;
         if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(blob.type)) throw new Error('This document is not a supported image.');
@@ -69,7 +145,7 @@ export function RecordTablePage({
   const toggleAll = () => setSelected((s) => (filtered.every((r) => s.has(r[idKey])) ? new Set() : new Set(filtered.map((r) => r[idKey]))));
 
   const cols = columns.map((c) => c.key === '__open'
-    ? { ...c, render: (r) => <Button label="View" size="sm" variant="ghost" onClick={() => { sound.play('open'); setDrawerId(r[idKey]); }} /> }
+    ? { ...c, render: (r) => <IconButton label="View details" icon={<I.IEye size={16} />} size="sm" variant="ghost" onClick={() => { sound.play('open'); setDrawerId(r[idKey]); }} /> }
     : c);
 
   return (

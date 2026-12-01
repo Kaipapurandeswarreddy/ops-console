@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { api } from '../api.js';
+import { getCachedPage, setCachedPage } from '../cache/db.js';
 import { HStack } from '@astryxdesign/core/HStack';
 import { VStack } from '@astryxdesign/core/VStack';
 import { StackItem } from '@astryxdesign/core/Stack';
@@ -7,6 +8,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Text } from '@astryxdesign/core/Text';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Selector } from '@astryxdesign/core/Selector';
+import { pixel, proportional } from '@astryxdesign/core/Table';
 import { useToast } from '@astryxdesign/core/Toast';
 import {
   GlassCard,
@@ -22,7 +24,6 @@ import {
 } from '../ui.jsx';
 import * as I from '../icons.jsx';
 
-const pixel = (n) => `${n}px`;
 const shortId = (id) => (id && id.length > 10 ? `${id.slice(0, 6)}…${id.slice(-4)}` : (id || '—'));
 
 const DOMAIN_OPTIONS = [
@@ -152,10 +153,22 @@ export default function Audit() {
   }, [dateFrom]);
 
   // Load Audit Records
-  const loadAuditLogs = useCallback(async () => {
+  const loadAuditLogs = useCallback(async (force = false) => {
     setLoading(true);
     setError('');
+    const cacheKey = `audit:${range}:${domain}:${selectedChannel}:${search.trim()}:${offset}`;
+    const cacheTTL = offset > 0 ? 10 * 60 * 1000 : 60 * 1000;
     try {
+      if (!force) {
+        const cached = await getCachedPage(cacheKey, cacheTTL);
+        if (cached) {
+          setRows(cached.data || []);
+          setTotal(cached.total || 0);
+          setLoading(false);
+          return;
+        }
+      }
+
       const body = {
         date_from: dateFrom,
         limit,
@@ -178,6 +191,7 @@ export default function Audit() {
       });
 
       if (res && Array.isArray(res.items)) {
+        await setCachedPage(cacheKey, res.items, res.total || 0);
         setRows(res.items);
         setTotal(res.total || 0);
       } else {
@@ -191,7 +205,7 @@ export default function Audit() {
     } finally {
       setLoading(false);
     }
-  }, [dateFrom, domain, selectedChannel, search, offset]);
+  }, [range, dateFrom, domain, selectedChannel, search, offset]);
 
   // Initial and reactive data fetching
   useEffect(() => {
@@ -347,7 +361,7 @@ export default function Audit() {
       key: 'created_at',
       header: 'Time',
       sortable: true,
-      width: pixel(130),
+      width: pixel(115),
       render: (r) => (
         <VStack gap={0}>
           <Text type="supporting" size="sm" className="lg-tnum" weight="semibold">
@@ -362,7 +376,7 @@ export default function Audit() {
     {
       key: 'domain',
       header: 'Domain',
-      width: pixel(110),
+      width: pixel(100),
       render: (r) => (
         <Badge
           label={r.domain?.toUpperCase() || 'SYSTEM'}
@@ -374,6 +388,7 @@ export default function Audit() {
     {
       key: 'action',
       header: 'Event / Action',
+      width: proportional(1, { minWidth: 200 }),
       render: (r) => (
         <VStack gap={0.5}>
           <Text type="code" size="sm" weight="semibold">
@@ -388,13 +403,13 @@ export default function Audit() {
     {
       key: 'actor',
       header: 'Actor',
-      width: pixel(160),
+      width: pixel(150),
       render: (r) => renderActor(r.actor),
     },
     {
       key: 'target',
       header: 'Target Entity',
-      width: pixel(160),
+      width: pixel(150),
       render: (r) => renderTarget(r.target),
     },
     {
@@ -462,7 +477,7 @@ export default function Audit() {
               onClick={() => {
                 sound.play('tap');
                 loadSummary();
-                loadAuditLogs();
+                loadAuditLogs(true);
               }}
             />
             <Button

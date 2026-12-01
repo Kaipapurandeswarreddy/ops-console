@@ -334,7 +334,7 @@ export function Settings() {
               label="Connect to Render Cloud"
               size="sm"
               variant={targetApi.includes('onrender.com') ? 'primary' : 'secondary'}
-              onClick={() => handleSwitchApi('https://go-backend-viu3.onrender.com')}
+              onClick={() => handleSwitchApi('https://go-backend-1-7gdj.onrender.com')}
             />
             <Button
               label="Connect to Localhost:8080"

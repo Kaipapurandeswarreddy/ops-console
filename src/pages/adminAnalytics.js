@@ -1,17 +1,42 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
+import { useCentrifugeChannel } from '../adminSocket.js';
+
+const FALLBACK_REFRESH_MS = 180000; // 3-minute safety sync when visible
+const EVENT_COOLDOWN_MS = 15000;    // Cooldown between event-driven refreshes
+const VISIBILITY_STALE_MS = 60000;  // Only refresh on tab resume if older than 60s
+
+const STATS_CHANNELS = new Set([
+  'ride:requested',
+  'ride:accepted',
+  'ride:arrived',
+  'ride:started',
+  'ride:completed',
+  'ride:cancelled',
+  'ride:condition_updated',
+  'safety:stopped_emergency',
+]);
 
 export function useAdminAnalytics(path, range) {
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
+  const lastFetchedRef = useRef(0);
+  const eventTimerRef = useRef(null);
   const refresh = useCallback(() => setRevision((n) => n + 1), []);
 
   useEffect(() => {
     const controller = new AbortController();
     let timer;
     let pending = false;
+    const schedule = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (!document.hidden) load();
+        else schedule();
+      }, FALLBACK_REFRESH_MS);
+    };
     const load = async () => {
       if (pending || controller.signal.aborted) return;
       clearTimeout(timer);
@@ -20,29 +45,49 @@ export function useAdminAnalytics(path, range) {
       setError('');
       try {
         const payload = await api(path, { body: { range }, signal: controller.signal });
-        if (!controller.signal.aborted) setResult({ path, range, payload });
+        if (!controller.signal.aborted) {
+          lastFetchedRef.current = Date.now();
+          setResult({ path, range, payload });
+        }
       } catch (e) {
         if (!controller.signal.aborted) setError(e.message || 'Failed to load analytics');
       } finally {
         pending = false;
         if (!controller.signal.aborted) {
           setLoading(false);
-          timer = setTimeout(() => { if (!document.hidden) load(); else schedule(); }, 30000);
+          schedule();
         }
       }
     };
-    const schedule = () => {
-      timer = setTimeout(() => { if (!document.hidden) load(); else schedule(); }, 30000);
+    const onVisibility = () => {
+      if (!document.hidden && Date.now() - lastFetchedRef.current > VISIBILITY_STALE_MS) {
+        load();
+      }
     };
-    const onVisibility = () => { if (!document.hidden) load(); };
     load();
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       controller.abort();
       clearTimeout(timer);
+      clearTimeout(eventTimerRef.current);
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [path, range, revision]);
+
+  const onActivityMessage = useCallback((message) => {
+    if (message?.type !== 'ADMIN_ACTIVITY') return;
+    const ch = message.payload?.channel;
+    if (!STATS_CHANNELS.has(ch)) return;
+    if (document.hidden) return;
+    const elapsed = Date.now() - lastFetchedRef.current;
+    const waitMs = elapsed >= EVENT_COOLDOWN_MS ? 1500 : (EVENT_COOLDOWN_MS - elapsed);
+    clearTimeout(eventTimerRef.current);
+    eventTimerRef.current = setTimeout(() => {
+      refresh();
+    }, waitMs);
+  }, [refresh]);
+
+  useCentrifugeChannel('admin:activity', onActivityMessage, refresh);
 
   const data = result?.path === path && result?.range === range ? result.payload : null;
   return { data, error, loading, refresh };

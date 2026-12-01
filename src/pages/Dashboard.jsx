@@ -9,7 +9,7 @@ import { AreaChart, BarChart, Donut, ChartLegend } from '../charts.jsx';
 import * as I from '../icons.jsx';
 import { hue } from '../data.js';
 import { api } from '../api.js';
-import { useAdminSocket } from '../adminSocket.js';
+import { useCentrifugeChannel } from '../adminSocket.js';
 import { useAdminAnalytics, chartSeries, changePct, percent, assignmentTime, updatedTime } from './adminAnalytics.js';
 
 const shortRef = (id) => String(id || '').replaceAll('-', '').slice(-6).toUpperCase();
@@ -51,10 +51,6 @@ export default function Dashboard() {
 
   useEffect(() => {
     loadActivity();
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') loadActivity();
-    }, 30000);
-    return () => window.clearInterval(timer);
   }, [loadActivity]);
 
   const onSocketMessage = useCallback((message) => {
@@ -62,7 +58,7 @@ export default function Dashboard() {
     const event = message.payload || {};
     setActivity((current) => [{ ...event, id: `live-${event.channel}-${event.created_at}` }, ...current].slice(0, 20));
   }, []);
-  const activityConnected = useAdminSocket(onSocketMessage, loadActivity);
+  const activityConnected = useCentrifugeChannel('admin:activity', onSocketMessage, loadActivity);
 
   return (
     <VStack gap={5}>
@@ -74,7 +70,7 @@ export default function Dashboard() {
       {error && <GlassCard padding={4}><HStack gap={3} wrap="wrap" vAlign="center"><Text role="alert" style={{ color: 'var(--color-error)' }}>{error}{data ? ' · Showing the last successful update.' : ''}</Text><Button label="Retry" size="sm" variant="secondary" isDisabled={loading} onClick={refresh} /></HStack></GlassCard>}
       {!data ? (!error && <GlassCard padding={5}><Text type="supporting" role="status">Loading dashboard…</Text></GlassCard>) : (
         <>
-          <Text type="supporting" size="sm">Updated {updatedTime(data.generated_at)} IST · Refreshes every 30 seconds while visible</Text>
+          <Text type="supporting" size="sm">Updated {updatedTime(data.generated_at)} IST · Updates on live ride events (3m background sync)</Text>
           <div className="lg-kpi-grid">
             <KpiCard label="Active rides · now" value={data.active.total} color={hue(0)} icon={I.IActivity} delay={1} />
             <KpiCard label="Revenue · completed today" value={fmtMoney(data.today.revenue)} delta={changePct(data.today.revenue, data.yesterday.revenue)} deltaLabel="vs yesterday" color={hue(2)} icon={I.IRupee} delay={2} />

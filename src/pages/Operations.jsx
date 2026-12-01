@@ -8,7 +8,7 @@ import { Heading } from '@astryxdesign/core/Heading';
 import { Badge } from '@astryxdesign/core/Badge';
 import { pixel } from '@astryxdesign/core/Table';
 import { api } from '../api.js';
-import { useAdminSocket } from '../adminSocket.js';
+import { useCentrifugeChannel } from '../adminSocket.js';
 import { GlassCard, Panel, DataTable, DetailRow, PageHeader, StatTile, fmtTime, sound } from '../ui.jsx';
 import * as I from '../icons.jsx';
 
@@ -51,21 +51,12 @@ export function Sos() {
 
   useEffect(() => {
     load();
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') load();
-    }, 30000);
-    const onVisible = () => { if (document.visibilityState === 'visible') load(); };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
   }, [load]);
 
   const onSocketMessage = useCallback((message) => {
     if (message.type === 'SAFETY_ALERT_UPDATED' || message.type === 'SOS_ALERT') load();
   }, [load]);
-  const connected = useAdminSocket(onSocketMessage, load);
+  const connected = useCentrifugeChannel('admin:safety', onSocketMessage, load);
 
   const active = alerts.filter((alert) => alert.status === 'active');
   const acknowledged = alerts.filter((alert) => alert.status === 'acknowledged');

@@ -11,6 +11,7 @@ import { useToast } from '@astryxdesign/core/Toast';
 import { VStack } from '@astryxdesign/core/VStack';
 import { pixel } from '@astryxdesign/core/Table';
 import { api } from '../api.js';
+import { getCatalog, setCatalog, invalidateCatalog } from '../cache/db.js';
 import { RecordTablePage } from './common.jsx';
 import { DetailRow, GlassCard, PageHeader, fmtDate, fmtMoney, parseDecimal, sound } from '../ui.jsx';
 import * as I from '../icons.jsx';
@@ -125,17 +126,20 @@ function RegionPricing({ region, types, regionById }) {
   const load = useCallback(async (signal) => {
     setError('');
     try {
-      const entries = await Promise.all(types.map(async (type) => {
-        try {
-          const data = await api(`/api/v2/admin/regions/price?region_id=${encodeURIComponent(region._id)}&amb_type_id=${encodeURIComponent(type._id)}`, { method: 'GET', signal });
-          if (data.price) return [type._id, { mode: 'inherited', price: data.price, inheritedFrom: data.inherited_from }];
-          return [type._id, { mode: 'direct', price: data }];
-        } catch (requestError) {
-          if (requestError.status === 404) return [type._id, { mode: 'global', price: type }];
-          throw requestError;
+      const res = await api(`/api/v2/admin/regions/prices/all?region_id=${encodeURIComponent(region._id)}`, { method: 'GET', signal });
+      const raw = res?.prices || {};
+      const mapped = {};
+      for (const type of types) {
+        const entry = raw[type._id];
+        if (entry?.mode === 'inherited') {
+          mapped[type._id] = { mode: 'inherited', price: entry.price, inheritedFrom: entry.inherited_from };
+        } else if (entry?.price) {
+          mapped[type._id] = { mode: 'direct', price: entry.price };
+        } else {
+          mapped[type._id] = { mode: 'global', price: type };
         }
-      }));
-      if (!signal?.aborted) setPrices(Object.fromEntries(entries));
+      }
+      if (!signal?.aborted) setPrices(mapped);
     } catch (requestError) {
       if (!signal?.aborted) setError(requestError.message || 'Failed to load region fares');
     }
@@ -170,7 +174,7 @@ function RegionPricing({ region, types, regionById }) {
     <VStack gap={4}>
       <VStack gap={0}>
         <DetailRow icon={I.ILocate} label="Region">{region.display_name || region.name}</DetailRow>
-        <DetailRow icon={I.ILayers} label="Coverage"><span className="lg-tnum">{(region.cells || []).length.toLocaleString('en-IN')} H3 cells · resolution {region.cell_res}</span></DetailRow>
+        <DetailRow icon={I.ILayers} label="Coverage"><span className="lg-tnum">{(region.cell_count ?? (region.cells || []).length).toLocaleString('en-IN')} H3 cells · resolution {region.cell_res}</span></DetailRow>
         <DetailRow icon={I.IGrid} label="Level"><Badge label={region.level || 'region'} variant={region.level === 'state' ? 'purple' : region.level === 'district' ? 'info' : 'neutral'} /></DetailRow>
         <DetailRow icon={I.IRoute} label="Parent">{parent?.name || 'None'}</DetailRow>
         <DetailRow icon={I.IShield} label="Source">{region.source || 'Unknown'}</DetailRow>
@@ -263,31 +267,53 @@ export default function PricingRegions() {
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (force = false) => {
     setError('');
     try {
-      const [regionData, typeData] = await Promise.all([
-        api('/api/v2/admin/regions', { method: 'GET' }),
-        api('/api/v2/admin/ambulance_types', { method: 'GET' }),
+      const [cachedRegions, cachedTypes, typeVer] = await Promise.all([
+        force ? null : getCatalog('pricing_regions', 10 * 60 * 1000),
+        force ? null : getCatalog('ambulance_types', 15 * 60 * 1000),
+        api('/api/v2/shared/updates/ambulance_types/check').catch(() => ''),
       ]);
-      setRegions(Array.isArray(regionData.regions) ? regionData.regions : []);
-      setTypes(Array.isArray(typeData) ? typeData : []);
+
+      const regionsPromise = cachedRegions?.fresh
+        ? Promise.resolve(cachedRegions.data)
+        : api('/api/v2/admin/regions', { method: 'GET' }).then((regionData) => {
+            const list = Array.isArray(regionData.regions) ? regionData.regions : [];
+            setCatalog('pricing_regions', list);
+            return list;
+          });
+
+      const verStr = String(typeVer ?? '');
+      const typesValid = cachedTypes?.fresh && (!verStr || cachedTypes.version === verStr);
+      const typesPromise = typesValid
+        ? Promise.resolve(cachedTypes.data)
+        : api('/api/v2/admin/ambulance_types', { method: 'GET' }).then((typeData) => {
+            const list = Array.isArray(typeData) ? typeData : [];
+            setCatalog('ambulance_types', list, verStr);
+            return list;
+          });
+
+      const [nextRegions, nextTypes] = await Promise.all([regionsPromise, typesPromise]);
+      setRegions(nextRegions);
+      setTypes(nextTypes);
     } catch (requestError) {
       setError(requestError.message || 'Failed to load pricing regions');
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(false); }, [load]);
 
   const create = async (payload) => {
     if (busy) return;
     setBusy(true);
     try {
       await api('/api/v2/admin/regions/fetch', { body: payload });
+      await invalidateCatalog('pricing_regions');
       sound.play('success');
       toast(`${payload.name} added`, 'success');
       setCreating(false);
-      await load();
+      await load(true);
     } catch (requestError) {
       toast(requestError.message || 'Could not add region', 'error');
     } finally {
@@ -300,9 +326,10 @@ export default function PricingRegions() {
     setBusy(true);
     try {
       const result = await api('/api/v2/admin/regions/refresh', { body: { id: region._id } });
+      await invalidateCatalog('pricing_regions');
       sound.play('success');
       toast(`${region.name} coverage ${result.matched === 'unchanged' ? 'is unchanged' : 'refreshed'}`, 'success');
-      await load();
+      await load(true);
     } catch (requestError) {
       toast(requestError.message || 'Could not refresh coverage', 'error');
     } finally {
@@ -315,10 +342,11 @@ export default function PricingRegions() {
     setBusy(true);
     try {
       await api(`/api/v2/admin/regions/${deleting._id}`, { method: 'DELETE' });
+      await invalidateCatalog('pricing_regions');
       sound.play('delete');
       toast(`${deleting.name} deleted`, 'error');
       setDeleting(null);
-      await load();
+      await load(true);
     } catch (requestError) {
       toast(requestError.message || 'Could not delete region', 'error');
     } finally {
@@ -331,7 +359,7 @@ export default function PricingRegions() {
   if (error) return (
     <VStack gap={4}>
       <PageHeader eyebrow="Administration" title="Pricing Regions" subtitle="H3 service boundaries and ambulance fare overrides." endpoint="GET /api/v2/admin/regions" ready />
-      <GlassCard className="lg-rise" padding={4}><VStack gap={3} hAlign="center"><Text style={{ color: 'var(--color-error)' }}>{error}</Text><Button label="Retry" variant="secondary" onClick={load} /></VStack></GlassCard>
+      <GlassCard className="lg-rise" padding={4}><VStack gap={3} hAlign="center"><Text style={{ color: 'var(--color-error)' }}>{error}</Text><Button label="Retry" variant="secondary" onClick={() => load(true)} /></VStack></GlassCard>
     </VStack>
   );
 
@@ -346,7 +374,7 @@ export default function PricingRegions() {
     { key: 'name', header: 'Region', sortable: true, render: (region) => <VStack gap={0}><Text size="sm" weight="medium">{region.name}</Text><Text type="supporting" size="sm">{region.display_name || shortId(region._id)}</Text></VStack> },
     { key: 'level', header: 'Level', sortable: true, width: pixel(110), render: (region) => <Badge label={region.level || 'region'} variant={region.level === 'state' ? 'purple' : region.level === 'district' ? 'info' : 'neutral'} /> },
     { key: 'parent_id', header: 'Parent', sortable: true, render: (region) => <Text size="sm">{region.parent_id ? regionById.get(region.parent_id)?.name || shortId(region.parent_id) : '—'}</Text> },
-    { key: 'cells', header: 'H3 cells', width: pixel(110), align: 'end', render: (region) => <Text size="sm" className="lg-tnum">{(region.cells || []).length.toLocaleString('en-IN')}</Text> },
+    { key: 'cells', header: 'H3 cells', width: pixel(110), align: 'end', render: (region) => <Text size="sm" className="lg-tnum">{(region.cell_count ?? (region.cells || []).length).toLocaleString('en-IN')}</Text> },
     { key: 'cell_res', header: 'Resolution', sortable: true, width: pixel(105), align: 'end', render: (region) => <Text size="sm" className="lg-tnum">{region.cell_res}</Text> },
     { key: '__open', header: '', width: pixel(80), align: 'end' },
   ];
@@ -359,7 +387,7 @@ export default function PricingRegions() {
         endpoint="GET /api/v2/admin/regions · POST /api/v2/admin/regions/prices" ready data={regions} columns={columns} idKey="_id"
         searchKeys={['name', 'display_name', 'level', 'source']} initialSort={{ key: 'name', dir: 'asc' }}
         filters={[{ key: 'level', label: 'Level', field: 'level', options: levels.map((level) => ({ value: level, label: level })) }]}
-        headerActions={<><Button label="Refresh" size="sm" variant="secondary" icon={<I.IRefresh size={15} />} onClick={load} /><Button label="Add circle region" size="sm" variant="primary" icon={<I.IPlus size={15} />} onClick={() => { sound.play('open'); setCreating(true); }} /></>}
+        headerActions={<><Button label="Refresh" size="sm" variant="secondary" icon={<I.IRefresh size={15} />} onClick={() => load(true)} /><Button label="Add circle region" size="sm" variant="primary" icon={<I.IPlus size={15} />} onClick={() => { sound.play('open'); setCreating(true); }} /></>}
         drawerTitle={(region) => region.name} drawerSubtitle={(region) => `${region.level || 'region'} · ${shortId(region._id)}`}
         renderDrawer={(region) => <RegionPricing key={region._id} region={region} types={types} regionById={regionById} />}
         drawerFooter={(region) => <HStack gap={2}><StackItem size="fill"><Button label="Refresh coverage" size="sm" variant="secondary" width="100%" icon={<I.IRefresh size={14} />} isDisabled={busy} onClick={() => refresh(region)} /></StackItem><Button label="Delete" size="sm" variant="destructive" icon={<I.ITrash size={14} />} isDisabled={busy} onClick={() => { sound.play('open'); setDeleting(region); }} /></HStack>} />
