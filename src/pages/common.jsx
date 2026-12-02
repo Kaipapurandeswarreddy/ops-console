@@ -53,7 +53,7 @@ export function useAmbulanceTypes() {
   return { types, typeById, typeName };
 }
 
-function resolveMediaSource(rawPath) {
+export function resolveMediaSource(rawPath) {
   const raw = String(rawPath || '').trim();
   if (!raw) return null;
   if (raw.startsWith('data:image/')) return { directUrl: raw };

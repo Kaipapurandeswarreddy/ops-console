@@ -8,6 +8,24 @@ import { clearOpsCache } from './cache/db.js';
 
 const StoreContext = createContext(null);
 const USER_KEY = 'ambigo_ops_user';
+const VIEW_KEY = 'ambigo_ops_view';
+const VALID_VIEWS = new Set(seed.ALL_PAGES.map((p) => p.id));
+
+function parseViewFromHash() {
+  if (typeof window === 'undefined') return null;
+  const raw = window.location.hash.replace(/^#\/?/, '').split('?')[0].trim();
+  return VALID_VIEWS.has(raw) ? raw : null;
+}
+
+function getInitialView() {
+  const fromHash = parseViewFromHash();
+  if (fromHash) return fromHash;
+  try {
+    const stored = sessionStorage.getItem(VIEW_KEY);
+    if (stored && VALID_VIEWS.has(stored)) return stored;
+  } catch {}
+  return 'dashboard';
+}
 
 function getStoredUser() {
   try {
@@ -19,7 +37,7 @@ function getStoredUser() {
 }
 
 export function StoreProvider({ children }) {
-  const [view, setView] = useState('dashboard');
+  const [view, setView] = useState(getInitialView);
   const [mode, setMode] = useState('dark');
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [intent, setIntent] = useState(null);
@@ -42,20 +60,55 @@ export function StoreProvider({ children }) {
 
   useEffect(() => { sound.setEnabled(appearance.sound); }, [appearance.sound]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const expectedHash = `#/${view}`;
+    if (window.location.hash !== expectedHash) {
+      window.history.replaceState(null, '', expectedHash);
+    }
+    try { sessionStorage.setItem(VIEW_KEY, view); } catch {}
+  }, [view]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onHashChange = () => {
+      const next = parseViewFromHash();
+      if (next) {
+        setView(next);
+        try { sessionStorage.setItem(VIEW_KEY, next); } catch {}
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
   const navigate = useCallback((id) => {
+    const target = VALID_VIEWS.has(id) ? id : 'dashboard';
     setView((prev) => {
-      if (prev !== id) sound.play('tap');
-      return id;
+      if (prev !== target) sound.play('tap');
+      return target;
     });
+    const nextHash = `#/${target}`;
+    if (typeof window !== 'undefined' && window.location.hash !== nextHash) {
+      window.history.pushState(null, '', nextHash);
+    }
+    try { sessionStorage.setItem(VIEW_KEY, target); } catch {}
   }, []);
 
   const logout = useCallback(() => {
     resetCentrifugeClient();
     clearToken();
-    try { localStorage.removeItem(USER_KEY); } catch {}
+    try {
+      localStorage.removeItem(USER_KEY);
+      sessionStorage.removeItem(VIEW_KEY);
+    } catch {}
+    if (typeof window !== 'undefined') {
+      window.history.replaceState(null, '', '#/dashboard');
+    }
     clearOpsCache();
     setTokenState(null);
     setCurrentUser(null);
+    setView('dashboard');
   }, []);
 
   const login = useCallback((t, userObj) => {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { HStack } from '@astryxdesign/core/HStack';
 import { VStack } from '@astryxdesign/core/VStack';
 import { StackItem } from '@astryxdesign/core/Stack';
@@ -13,8 +13,9 @@ import { useToast } from '@astryxdesign/core/Toast';
 import { pixel, proportional } from '@astryxdesign/core/Table';
 import { useStore } from '../store.jsx';
 import { api } from '../api.js';
+import { useCentrifugeChannel } from '../adminSocket.js';
 import { getCatalog, setCatalog, invalidateCatalog } from '../cache/db.js';
-import { RecordTablePage, DocumentLink as DocLink, useAmbulanceTypes } from './common.jsx';
+import { RecordTablePage, DocumentLink as DocLink, useAmbulanceTypes, resolveMediaSource } from './common.jsx';
 import { GlassCard, TypeBadge, DetailRow, InitialsAvatar, PageHeader, EmptyState, Segmented, fmtMoney, fmtDate, fmtTime, sound, parseDecimal } from '../ui.jsx';
 import * as I from '../icons.jsx';
 import { hue } from '../data.js';
@@ -55,6 +56,130 @@ function DriverRideHistory({ driverId }) {
   </VStack>;
 }
 
+const escapeHtml = (value) => String(value ?? '')
+  .replaceAll('&', '&amp;')
+  .replaceAll('<', '&lt;')
+  .replaceAll('>', '&gt;')
+  .replaceAll('"', '&quot;')
+  .replaceAll("'", '&#39;');
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+    reader.onerror = () => reject(reader.error || new Error('Failed to read media blob'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function fetchMediaDataUrl(path) {
+  const resolved = resolveMediaSource(path);
+  if (!resolved) return '';
+  if (resolved.directUrl) return resolved.directUrl;
+  const blob = await api(resolved.endpoint, { method: 'GET', responseType: 'blob' });
+  if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(blob.type)) return '';
+  return blobToDataUrl(blob);
+}
+
+function buildDriverReportHtml(driver, rides, docs, exportedAt) {
+  const row = (label, value) => (
+    `<tr><th>${escapeHtml(label)}</th><td>${escapeHtml(value || '—')}</td></tr>`
+  );
+  const ridesRows = rides.length
+    ? rides.map((ride) => `
+      <tr>
+        <td>${escapeHtml(ride.time?.created_at ? fmtDate(ride.time.created_at) : '—')}</td>
+        <td><code>${escapeHtml(ride._id || '—')}</code></td>
+        <td>${escapeHtml(ride.status || '—')}</td>
+        <td>${escapeHtml(ride.fare?.total != null ? fmtMoney(ride.fare.total) : '—')}</td>
+        <td>${escapeHtml(ride.user_name || ride.user_id || '—')}</td>
+        <td>${escapeHtml(ride.pickup_address || '—')}</td>
+        <td>${escapeHtml(ride.drop_address || ride.hospital_name || '—')}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="7" class="muted">No recent rides recorded.</td></tr>';
+  const docsCards = docs.map((doc) => `
+    <div class="doc-card">
+      <div class="doc-title">${escapeHtml(doc.label)}</div>
+      ${doc.dataUrl
+        ? `<img src="${doc.dataUrl}" alt="${escapeHtml(doc.label)}" />`
+        : `<div class="muted">${escapeHtml(doc.note || 'Not uploaded')}</div>`}
+    </div>`).join('');
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>${escapeHtml(driver.name || 'Driver')} — Ambigo Driver Dossier</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; margin: 28px; line-height: 1.45; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 2px solid #e2e8f0; padding-bottom: 14px; margin-bottom: 20px; }
+  h1 { margin: 0 0 4px; font-size: 22px; }
+  h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .04em; color: #475569; margin: 22px 0 8px; }
+  .muted { color: #64748b; font-size: 13px; }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #e2e8f0; }
+  .btn { padding: 8px 14px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 10px; border: 1px solid #e2e8f0; vertical-align: top; }
+  th { width: 220px; background: #f8fafc; color: #334155; font-weight: 600; }
+  .docs { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .doc-card { border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; background: #f8fafc; break-inside: avoid; }
+  .doc-title { font-weight: 600; font-size: 13px; margin-bottom: 8px; }
+  .doc-card img { width: 100%; max-height: 240px; object-fit: contain; border-radius: 6px; background: #fff; }
+  @media print { .no-print { display: none; } body { margin: 12px; } }
+</style>
+</head>
+<body>
+  <div class="head">
+    <div>
+      <h1>${escapeHtml(driver.name || 'Driver')}</h1>
+      <div class="muted">Driver ID: <code>${escapeHtml(driver._id || '—')}</code> · Exported ${escapeHtml(exportedAt)}</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <span class="pill">${escapeHtml(driver.online_status || 'Offline')}</span>
+      <button class="btn no-print" onclick="window.print()">Print / Save PDF</button>
+    </div>
+  </div>
+
+  <h2>Profile &amp; Vehicle</h2>
+  <table>
+    ${row('Name', driver.name)}
+    ${row('Mobile', driver.mobile)}
+    ${row('Live Status', driver.online_status || 'Offline')}
+    ${row('Vehicle Registration', driver.vehicle_registration)}
+    ${row('Ambulance Type', driver.vehicle_type_name ? `${driver.vehicle_type_name} (${driver.vehicle_type || ''})` : driver.vehicle_type)}
+    ${row('Own Referral Code', driver.my_referral_code)}
+    ${row('Referral Code Used', driver.referral_code)}
+    ${row('Last Location Update', driver.last_location_update ? fmtTime(driver.last_location_update) : '—')}
+  </table>
+
+  <h2>Wallet &amp; Bank Details</h2>
+  <table>
+    ${row('Wallet Balance', fmtMoney(driver.wallet_balance ?? 0))}
+    ${row('Wallet Verification', driver.wallet_verified ? 'Verified' : 'Unverified')}
+    ${row('Account No', driver.wallet_details?.account_no)}
+    ${row('Beneficiary Name', driver.wallet_details?.benf_name)}
+    ${row('IFSC Code', driver.wallet_details?.ifsc_code)}
+    ${row('Beneficiary ID', driver.wallet_details?.benf_id)}
+  </table>
+
+  <h2>KYC Numbers</h2>
+  <table>
+    ${row('RC Number', driver.details?.rc_number)}
+    ${row('DL Number', driver.details?.dl_number)}
+  </table>
+
+  <h2>Documents</h2>
+  <div class="docs">${docsCards}</div>
+
+  <h2>Recent Rides (${rides.length})</h2>
+  <table>
+    <thead><tr><th>Date</th><th>Ride ID</th><th>Status</th><th>Fare</th><th>Patient</th><th>Pickup</th><th>Destination</th></tr></thead>
+    <tbody>${ridesRows}</tbody>
+  </table>
+</body>
+</html>`;
+}
+
 export function Drivers() {
   const toast = useToastMsg();
   const { typeName } = useAmbulanceTypes();
@@ -64,13 +189,77 @@ export function Drivers() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [fleetById, setFleetById] = useState({});
+  const [downloadingId, setDownloadingId] = useState(null);
   const [adjusting, setAdjusting] = useState(null);
   const [delta, setDelta] = useState('');
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(null);
+  const staleAfterRef = useRef(40);
+  const clockOffsetRef = useRef(0);
 
-  const load = () => setRevision((r) => r + 1);
+  const loadFleet = useCallback(async () => {
+    try {
+      const data = await api('/api/v2/admin/fleet', { method: 'GET' });
+      const serverMs = Date.parse(data?.generated_at);
+      if (Number.isFinite(serverMs)) {
+        clockOffsetRef.current = serverMs - Date.now();
+      }
+      staleAfterRef.current = data?.stale_after_seconds || 40;
+      const next = {};
+      for (const d of data?.drivers || []) {
+        const id = d.driver_id || d.id;
+        if (!id) continue;
+        next[id] = {
+          status: String(d.status || 'available').toLowerCase(),
+          updatedAtMs: Date.parse(d.last_updated || d.updated_at || '') || (Date.now() + clockOffsetRef.current),
+        };
+      }
+      setFleetById(next);
+    } catch {
+      // Keep last known presence if fleet snapshot temporarily fails.
+    }
+  }, []);
+
+  const onFleetSocket = useCallback((message) => {
+    const payload = message?.payload || {};
+    if (message?.type !== 'FLEET_LOCATION_UPDATE' && message?.type !== 'FLEET_STATUS_UPDATE') return;
+    const id = payload.driver_id || payload.id;
+    if (!id) return;
+    const status = String(payload.status || 'available').toLowerCase();
+    const updatedAtMs = Date.parse(payload.updated_at || payload.last_updated || '') || (Date.now() + clockOffsetRef.current);
+    setFleetById((prev) => {
+      if (status === 'offline') {
+        if (!prev[id]) return prev;
+        const copy = { ...prev };
+        delete copy[id];
+        return copy;
+      }
+      return { ...prev, [id]: { status, updatedAtMs } };
+    });
+  }, []);
+
+  useCentrifugeChannel('admin:fleet', onFleetSocket, loadFleet);
+
+  useEffect(() => {
+    loadFleet();
+    const timer = window.setInterval(() => {
+      const cutoff = Date.now() + clockOffsetRef.current - (staleAfterRef.current + 5) * 1000;
+      setFleetById((prev) => {
+        let changed = false;
+        const next = {};
+        for (const [id, entry] of Object.entries(prev)) {
+          if (entry.updatedAtMs >= cutoff) next[id] = entry;
+          else changed = true;
+        }
+        return changed ? next : prev;
+      });
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [loadFleet]);
+
+  const load = () => { setRevision((r) => r + 1); loadFleet(); };
   useEffect(() => {
     const controller = new AbortController();
     setError(''); setBusy(true);
@@ -80,6 +269,50 @@ export function Drivers() {
       .finally(() => { if (!controller.signal.aborted) setBusy(false); });
     return () => controller.abort();
   }, [skip, revision]);
+
+  const downloadDriverDetails = async (driver) => {
+    if (!driver?._id || downloadingId) return;
+    setDownloadingId(driver._id);
+    sound.play('tap');
+    try {
+      const docSpecs = [
+        ['Portrait', driver.photo],
+        ['POI', driver.details?.poi_image],
+        ['RC', driver.details?.rc_image],
+        ['DL', driver.details?.dl_image],
+        ['Ambulance front', driver.details?.amb_front],
+        ['Ambulance inside', driver.details?.amb_inside],
+      ];
+      const [ridesRes, ...docResults] = await Promise.allSettled([
+        api('/api/v2/admin/drivers/rides/list', { body: { id: driver._id } }),
+        ...docSpecs.map(([, path]) => (path ? fetchMediaDataUrl(path) : Promise.resolve(''))),
+      ]);
+      const rides = ridesRes.status === 'fulfilled' && Array.isArray(ridesRes.value) ? ridesRes.value : [];
+      const docs = docSpecs.map(([label, path], idx) => {
+        const res = docResults[idx];
+        if (!path) return { label, dataUrl: '', note: 'Not uploaded' };
+        if (res.status === 'fulfilled' && res.value) return { label, dataUrl: res.value };
+        return { label, dataUrl: '', note: 'Image unavailable' };
+      });
+      const html = buildDriverReportHtml(driver, rides, docs, new Date().toLocaleString('en-IN'));
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const safeName = String(driver.name || 'driver').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'driver';
+      link.href = url;
+      link.download = `ambigo_driver_${safeName}_${shortId(driver._id)}.html`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      sound.play('success');
+      toast(`Downloaded details for ${driver.name}`, 'success');
+    } catch (e) {
+      toast(e.message || 'Failed to download driver details', 'error');
+    } finally {
+      setDownloadingId(null);
+    }
+  };
 
   const applyAdjust = async () => {
     const d = adjusting;
@@ -122,17 +355,29 @@ export function Drivers() {
   };
 
   const displayRows = useMemo(
-    () => (rows ? rows.map((r) => ({ ...r, vehicle_type_name: typeName(r.vehicle_type) })) : null),
-    [rows, typeName],
+    () => (rows ? rows.map((r) => {
+      const live = fleetById[r._id];
+      const online_status = !live ? 'Offline' : live.status === 'busy' ? 'Busy' : 'Online';
+      return { ...r, vehicle_type_name: typeName(r.vehicle_type), online_status };
+    }) : null),
+    [rows, typeName, fleetById],
+  );
+
+  const renderOnlineBadge = (status) => (
+    <Badge
+      label={status}
+      variant={status === 'Online' ? 'success' : status === 'Busy' ? 'orange' : 'neutral'}
+    />
   );
 
   const columns = [
-    { key: '_id', header: 'ID', sortable: true, width: pixel(96), render: (r) => <Text type="code" size="sm">{shortId(r._id)}</Text> },
-    { key: 'name', header: 'Driver', sortable: true, width: proportional(2, { minWidth: 210 }), render: (r) => <HStack gap={2} vAlign="center"><InitialsAvatar name={r.name} size="sm" /><VStack gap={0}><Text size="sm" weight="medium">{r.name}</Text><Text type="supporting" size="sm">{r.mobile}</Text></VStack></HStack> },
-    { key: 'vehicle_registration', header: 'Vehicle', sortable: true, width: proportional(1.2, { minWidth: 155 }), render: (r) => <Text type="code" size="sm">{r.vehicle_registration || '—'}</Text> },
-    { key: 'vehicle_type_name', header: 'Type', sortable: true, width: proportional(1.3, { minWidth: 170 }), render: (r) => <TypeBadge type={r.vehicle_type_name} /> },
-    { key: 'wallet_balance', header: 'Wallet', sortable: true, align: 'end', width: pixel(150), render: (r) => <VStack gap={0} hAlign="end"><Text size="sm" className="lg-tnum">{fmtMoney(r.wallet_balance)}</Text><Badge label={r.wallet_verified ? 'Verified' : 'Unverified'} variant={r.wallet_verified ? 'success' : 'warning'} /></VStack> },
-    { key: '__open', header: '', width: pixel(76), align: 'end' },
+    { key: '_id', header: 'ID', sortable: true, width: pixel(92), render: (r) => <Text type="code" size="sm">{shortId(r._id)}</Text> },
+    { key: 'name', header: 'Driver', sortable: true, width: proportional(1.9, { minWidth: 200 }), render: (r) => <HStack gap={2} vAlign="center"><InitialsAvatar name={r.name} size="sm" /><VStack gap={0}><Text size="sm" weight="medium">{r.name}</Text><Text type="supporting" size="sm">{r.mobile}</Text></VStack></HStack> },
+    { key: 'vehicle_registration', header: 'Vehicle', sortable: true, width: proportional(1.1, { minWidth: 145 }), render: (r) => <Text type="code" size="sm">{r.vehicle_registration || '—'}</Text> },
+    { key: 'vehicle_type_name', header: 'Type', sortable: true, width: proportional(1.2, { minWidth: 160 }), render: (r) => <TypeBadge type={r.vehicle_type_name} /> },
+    { key: 'online_status', header: 'Status', sortable: true, width: pixel(105), render: (r) => renderOnlineBadge(r.online_status) },
+    { key: 'wallet_balance', header: 'Wallet', sortable: true, align: 'end', width: pixel(140), render: (r) => <VStack gap={0} hAlign="end"><Text size="sm" className="lg-tnum">{fmtMoney(r.wallet_balance)}</Text><Badge label={r.wallet_verified ? 'Verified' : 'Unverified'} variant={r.wallet_verified ? 'success' : 'warning'} /></VStack> },
+    { key: '__open', header: '', width: pixel(56), align: 'end' },
   ];
 
   const pageStart = skip + 1;
@@ -156,12 +401,16 @@ export function Drivers() {
           <RecordTablePage eyebrow="Fleet" title="Drivers" subtitle="Verified driver accounts, wallets and documents. Search and filters apply to this page of 20 drivers."
             headerActions={<Button label="Refresh" variant="secondary" isDisabled={busy || saving} onClick={load} />}
             endpoint="POST /api/v2/admin/drivers/list" ready data={displayRows} idKey="_id" columns={columns}
-            searchKeys={['_id', 'name', 'mobile', 'vehicle_type', 'vehicle_type_name', 'vehicle_registration']} initialSort={{ key: 'name', dir: 'asc' }}
-            filters={[{ key: 'wallet_verified', label: 'Wallet', field: 'wallet_verified', options: [{ value: 'true', label: 'Verified' }, { value: 'false', label: 'Unverified' }] }]}
+            searchKeys={['_id', 'name', 'mobile', 'vehicle_type', 'vehicle_type_name', 'vehicle_registration', 'online_status']} initialSort={{ key: 'name', dir: 'asc' }}
+            filters={[
+              { key: 'online_status', label: 'Status', field: 'online_status', options: [{ value: 'Online', label: 'Online' }, { value: 'Busy', label: 'Busy' }, { value: 'Offline', label: 'Offline' }] },
+              { key: 'wallet_verified', label: 'Wallet', field: 'wallet_verified', options: [{ value: 'true', label: 'Verified' }, { value: 'false', label: 'Unverified' }] },
+            ]}
             drawerTitle={(r) => r.name} drawerSubtitle={(r) => `${shortId(r._id)} · ${r.vehicle_type_name || r.vehicle_type || '—'}`}
             renderDrawer={(r) => (
               <VStack gap={0}>
                 <DetailRow icon={I.IUsers} label="Driver ID">{r._id}</DetailRow>
+                <DetailRow icon={I.IActivity} label="Live status">{renderOnlineBadge(r.online_status)}</DetailRow>
                 <DetailRow icon={I.IPhone} label="Mobile">{r.mobile}</DetailRow>
                 <DetailRow icon={I.IReferrals} label="Own referral code">{r.my_referral_code || '—'}</DetailRow>
                 <DetailRow icon={I.IReferrals} label="Referral code used">{r.referral_code || '—'}</DetailRow>
@@ -198,7 +447,31 @@ export function Drivers() {
                 <Button label="Delete driver" variant="destructive" size="sm" width="100%" isDisabled={busy || saving} onClick={() => { sound.play('open'); setDeleting(r); }} />
               </VStack>
             )}
-            drawerFooter={(r) => <Button label="Adjust wallet" size="sm" variant="primary" width="100%" isDisabled={busy || saving} onClick={() => { setDelta(''); setReason(''); setAdjusting(r); }} />}
+            drawerFooter={(r) => (
+              <HStack gap={2}>
+                <StackItem size="fill">
+                  <Button
+                    label={downloadingId === r._id ? 'Preparing…' : 'Download'}
+                    size="sm"
+                    variant="secondary"
+                    width="100%"
+                    icon={<I.IDownload size={15} />}
+                    isDisabled={busy || saving || downloadingId === r._id}
+                    onClick={() => downloadDriverDetails(r)}
+                  />
+                </StackItem>
+                <StackItem size="fill">
+                  <Button
+                    label="Adjust wallet"
+                    size="sm"
+                    variant="primary"
+                    width="100%"
+                    isDisabled={busy || saving}
+                    onClick={() => { setDelta(''); setReason(''); setAdjusting(r); }}
+                  />
+                </StackItem>
+              </HStack>
+            )}
           />
 
           <GlassCard padding={3} className="lg-rise">

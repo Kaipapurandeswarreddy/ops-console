@@ -249,7 +249,7 @@ export default function LiveMap() {
   const [types, setTypes] = useState([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [staleAfter, setStaleAfter] = useState(15);
+  const [staleAfter, setStaleAfter] = useState(40);
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('all');
   const [fitRequest, setFitRequest] = useState(0);
@@ -262,12 +262,18 @@ export default function LiveMap() {
   const [inspectorError, setInspectorError] = useState('');
   const inspectorRequest = useRef(null);
   const popupOpenRef = useRef(false);
+  const clockOffsetRef = useRef(0);
 
   const loadFleet = useCallback(async () => {
     try {
       const data = await api('/api/v2/admin/fleet', { method: 'GET' });
+      const serverMs = Date.parse(data?.generated_at);
+      if (Number.isFinite(serverMs)) {
+        clockOffsetRef.current = serverMs - Date.now();
+        setNow(serverMs);
+      }
       setDrivers((data.drivers || []).map(normalizeDriver).filter(validLocation));
-      setStaleAfter(data.stale_after_seconds || 15);
+      setStaleAfter(data.stale_after_seconds || 40);
       setError('');
     } catch (requestError) {
       setError(requestError.message || 'Failed to load live fleet');
@@ -390,10 +396,13 @@ export default function LiveMap() {
 
   useEffect(() => {
     const timer = window.setInterval(() => {
-      const currentTime = Date.now();
-      setNow(currentTime);
-      const cutoff = currentTime - (staleAfter + 3) * 1000;
-      setDrivers((current) => current.filter((driver) => Date.parse(driver.updatedAt) >= cutoff));
+      const serverNow = Date.now() + clockOffsetRef.current;
+      setNow(serverNow);
+      const cutoff = serverNow - (staleAfter + 5) * 1000;
+      setDrivers((current) => current.filter((driver) => {
+        const ts = Date.parse(driver.updatedAt);
+        return !Number.isFinite(ts) || ts >= cutoff;
+      }));
     }, 1000);
     return () => window.clearInterval(timer);
   }, [staleAfter]);
