@@ -14,6 +14,7 @@ import { pixel } from '@astryxdesign/core/Table';
 import { useToast } from '@astryxdesign/core/Toast';
 import { useStore } from '../store.jsx';
 import { api, getApiBase, setApiBase, resetApiBase, getEnvApiBase, isApiBaseOverridden } from '../api.js';
+import { getCachedPage, setCachedPage, invalidateCachedPrefix } from '../cache/db.js';
 import { RecordTablePage } from './common.jsx';
 import { GlassCard, Panel, PageHeader, DetailRow, InitialsAvatar, Segmented, useUndoToast, fmtDate, fmtTime, parseDecimal, sound } from '../ui.jsx';
 import * as I from '../icons.jsx';
@@ -99,16 +100,22 @@ export function Staff() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const loadStaff = useCallback(async () => {
+  const loadStaff = useCallback(async (force = false) => {
     setLoading(true);
     setError('');
     try {
-      const data = await api('/api/v2/admin/staff/list', { method: 'POST' });
-      if (Array.isArray(data)) {
-        setStaff(data);
-      } else {
-        setStaff([]);
+      if (!force) {
+        const cached = await getCachedPage('staff:list', 5 * 60 * 1000);
+        if (cached && Array.isArray(cached.data)) {
+          setStaff(cached.data);
+          setLoading(false);
+          return;
+        }
       }
+      const data = await api('/api/v2/admin/staff/list', { method: 'POST' });
+      const list = Array.isArray(data) ? data : [];
+      await setCachedPage('staff:list', list, list.length);
+      setStaff(list);
     } catch (err) {
       setError(err.message || 'Failed to load staff list');
     } finally {
@@ -123,9 +130,10 @@ export function Staff() {
   const handleUpdate = async (patch) => {
     try {
       await api('/api/v2/admin/staff/update', { method: 'POST', body: patch });
+      await invalidateCachedPrefix('staff:');
       sound.play('success');
       toast(`Staff details updated`, 'success');
-      loadStaff();
+      loadStaff(true);
     } catch (err) {
       toast(err.message || 'Failed to update staff', 'error');
       throw err;
@@ -138,9 +146,10 @@ export function Staff() {
     if (!window.confirm(`Are you sure you want to ${action} ${r.name || r.username}?`)) return;
     try {
       await api('/api/v2/admin/staff/toggle', { method: 'POST', body: { id: r.id, active: nextActive } });
+      await invalidateCachedPrefix('staff:');
       sound.play('toggle');
       toast(`Staff member ${action}d`, 'success');
-      loadStaff();
+      loadStaff(true);
     } catch (err) {
       toast(err.message || `Failed to ${action} staff member`, 'error');
     }
@@ -150,9 +159,10 @@ export function Staff() {
     if (!window.confirm(`Permanently remove staff member "${r.name || r.username}"? This cannot be undone.`)) return;
     try {
       await api('/api/v2/admin/staff/delete', { method: 'POST', body: { id: r.id } });
+      await invalidateCachedPrefix('staff:');
       sound.play('delete');
       toast(`Staff member removed`, 'success');
-      loadStaff();
+      loadStaff(true);
     } catch (err) {
       toast(err.message || 'Failed to remove staff member', 'error');
     }
@@ -164,10 +174,11 @@ export function Staff() {
       for (const id of ids) {
         await api('/api/v2/admin/staff/toggle', { method: 'POST', body: { id, active } });
       }
+      await invalidateCachedPrefix('staff:');
       sound.play('success');
       toast(`${ids.length} staff member(s) ${action}d`, 'success');
       clear();
-      loadStaff();
+      loadStaff(true);
     } catch (err) {
       toast(err.message || `Bulk ${action} failed`, 'error');
     }
@@ -197,7 +208,7 @@ export function Staff() {
         <GlassCard padding={3} style={{ marginBottom: 16 }}>
           <VStack gap={2}>
             <Text style={{ color: 'var(--color-error)' }}>{error}</Text>
-            <Button label="Retry" size="sm" variant="secondary" onClick={loadStaff} />
+            <Button label="Retry" size="sm" variant="secondary" onClick={() => loadStaff(true)} />
           </VStack>
         </GlassCard>
       )}
@@ -205,7 +216,7 @@ export function Staff() {
         endpoint="GET / POST /api/v2/admin/staff/list" ready data={staff} columns={columns}
         searchKeys={['id', 'name', 'username', 'email', 'mobile', 'role']} initialSort={{ key: 'name', dir: 'asc' }}
         headerActions={
-          <Button label="Refresh" size="sm" variant="secondary" icon={<I.IRefresh size={15} />} onClick={() => { sound.play('tap'); loadStaff(); }} isDisabled={loading} />
+          <Button label="Refresh" size="sm" variant="secondary" icon={<I.IRefresh size={15} />} onClick={() => { sound.play('tap'); loadStaff(true); }} isDisabled={loading} />
         }
         filters={[
           { key: 'role', label: 'Role', field: 'role', options: [{ value: 'admin', label: 'Admin' }, { value: 'super_admin', label: 'Super Admin' }] },

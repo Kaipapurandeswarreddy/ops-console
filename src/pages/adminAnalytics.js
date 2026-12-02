@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
+import { getCachedPage, setCachedPage } from '../cache/db.js';
 import { useCentrifugeChannel } from '../adminSocket.js';
 
 const FALLBACK_REFRESH_MS = 180000; // 3-minute safety sync when visible
@@ -37,15 +38,27 @@ export function useAdminAnalytics(path, range) {
         else schedule();
       }, FALLBACK_REFRESH_MS);
     };
-    const load = async () => {
+    const load = async (allowCache = false) => {
       if (pending || controller.signal.aborted) return;
       clearTimeout(timer);
       pending = true;
       setLoading(true);
       setError('');
+      const cacheKey = `analytics:${path}:${range}`;
       try {
+        if (allowCache) {
+          const cached = await getCachedPage(cacheKey, 60 * 1000);
+          if (cached?.data && !controller.signal.aborted) {
+            lastFetchedRef.current = cached.cachedAt || Date.now();
+            setResult({ path, range, payload: cached.data });
+            setLoading(false);
+            schedule();
+            return;
+          }
+        }
         const payload = await api(path, { body: { range }, signal: controller.signal });
         if (!controller.signal.aborted) {
+          await setCachedPage(cacheKey, payload, 1);
           lastFetchedRef.current = Date.now();
           setResult({ path, range, payload });
         }
@@ -61,10 +74,10 @@ export function useAdminAnalytics(path, range) {
     };
     const onVisibility = () => {
       if (!document.hidden && Date.now() - lastFetchedRef.current > VISIBILITY_STALE_MS) {
-        load();
+        load(false);
       }
     };
-    load();
+    load(revision === 0);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       controller.abort();

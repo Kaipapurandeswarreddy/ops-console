@@ -10,6 +10,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { Badge } from '@astryxdesign/core/Badge';
 import { api } from '../api.js';
 import { useCentrifugeChannel } from '../adminSocket.js';
+import { useAmbulanceTypes } from './common.jsx';
 import { PageHeader, GlassCard, Panel, InitialsAvatar, SearchField, Segmented, DetailDrawer, DetailRow as InspectorRow, fmtMoney, sound } from '../ui.jsx';
 import * as I from '../icons.jsx';
 import { hue } from '../data.js';
@@ -244,9 +245,9 @@ function DetailRow({ label, children }) {
 }
 
 export default function LiveMap() {
+  const { typeById } = useAmbulanceTypes();
   const [drivers, setDrivers] = useState([]);
   const [hospitals, setHospitals] = useState([]);
-  const [types, setTypes] = useState([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [staleAfter, setStaleAfter] = useState(40);
@@ -312,15 +313,13 @@ export default function LiveMap() {
 
   useEffect(() => {
     const controller = new AbortController();
-    Promise.all([
-      api('/api/v2/shared/hospitals/list', { body: { lat: HYDERABAD[0], lng: HYDERABAD[1], radius_km: 30 }, signal: controller.signal }),
-      api('/api/v2/admin/ambulance_types', { method: 'GET', signal: controller.signal }),
-    ]).then(([hospitalData, typeData]) => {
-      setHospitals((hospitalData || []).map(normalizeHospital).filter(validLocation));
-      setTypes(Array.isArray(typeData) ? typeData : []);
-    }).catch((requestError) => {
-      if (!controller.signal.aborted) setError(requestError.message || 'Failed to load map reference data');
-    });
+    api('/api/v2/shared/hospitals/list', { body: { lat: HYDERABAD[0], lng: HYDERABAD[1], radius_km: 30 }, signal: controller.signal })
+      .then((hospitalData) => {
+        setHospitals((hospitalData || []).map(normalizeHospital).filter(validLocation));
+      })
+      .catch((requestError) => {
+        if (!controller.signal.aborted) setError(requestError.message || 'Failed to load map reference data');
+      });
     loadFleet();
     return () => controller.abort();
   }, [loadFleet]);
@@ -407,7 +406,6 @@ export default function LiveMap() {
     return () => window.clearInterval(timer);
   }, [staleAfter]);
 
-  const typeById = useMemo(() => Object.fromEntries(types.map((type) => [type._id, translated(type.name, 'Ambulance')])), [types]);
   const counts = useMemo(() => ({
     available: drivers.filter((driver) => driver.status === 'available').length,
     busy: drivers.filter((driver) => driver.status === 'busy').length,

@@ -9,6 +9,7 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { Switch } from '@astryxdesign/core/Switch';
 import { pixel } from '@astryxdesign/core/Table';
 import { api } from '../api.js';
+import { getCachedPage, setCachedPage, invalidateCachedPrefix } from '../cache/db.js';
 import { RecordTablePage } from './common.jsx';
 import { GlassCard, DetailRow, PageHeader, StatTile, InitialsAvatar, fmtMoney } from '../ui.jsx';
 import * as I from '../icons.jsx';
@@ -32,24 +33,39 @@ function requireArray(data) {
 }
 
 // Keep refresh data visible, but never expose another page/user's response.
-function useArrayResource(path, { body, method = 'POST', validate = requireArray } = {}) {
+function useArrayResource(path, { body, method = 'POST', validate = requireArray, cachePrefix = '', cacheTtlMs = 0 } = {}) {
   const payload = JSON.stringify(body);
   const scope = `${method}:${path}:${payload}`;
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState({ scope, data: EMPTY, loading: true, loaded: false, error: '' });
   useEffect(() => {
     let active = true;
+    const cacheKey = cachePrefix ? `${cachePrefix}${scope}` : '';
     setState((previous) => ({
       scope, data: previous.scope === scope ? previous.data : EMPTY,
       loaded: previous.scope === scope && previous.loaded, loading: true, error: '',
     }));
-    api(path, { method, body: payload === undefined ? undefined : JSON.parse(payload) })
-      .then(validate)
-      .then((data) => { if (active) setState({ scope, data, loading: false, loaded: true, error: '' }); })
-      .catch((error) => { if (active) setState((previous) => ({ ...previous, loading: false, error: requestError(error) })); });
+    (async () => {
+      try {
+        if (cacheKey && cacheTtlMs > 0 && revision === 0) {
+          const cached = await getCachedPage(cacheKey, cacheTtlMs);
+          if (cached && Array.isArray(cached.data)) {
+            if (active) setState({ scope, data: cached.data, loading: false, loaded: true, error: '' });
+            return;
+          }
+        }
+        const raw = await api(path, { method, body: payload === undefined ? undefined : JSON.parse(payload) });
+        const data = validate(raw);
+        if (cacheKey && cacheTtlMs > 0) await setCachedPage(cacheKey, data, data.length);
+        if (active) setState({ scope, data, loading: false, loaded: true, error: '' });
+      } catch (error) {
+        if (active) setState((previous) => ({ ...previous, loading: false, error: requestError(error) }));
+      }
+    })();
     return () => { active = false; };
-  }, [path, method, payload, scope, revision, validate]);
+  }, [path, method, payload, scope, revision, validate, cachePrefix, cacheTtlMs]);
   const refresh = () => {
+    if (cachePrefix) invalidateCachedPrefix(cachePrefix);
     setState((previous) => ({ ...previous, loading: true, error: '' }));
     setRevision((n) => n + 1);
   };
@@ -113,7 +129,11 @@ function UserRideHistory({ userId }) {
 
 export function Users() {
   const [skip, setSkip] = useState(0);
-  const resource = useArrayResource('/api/v2/admin/users/list', { body: { limit: PAGE_SIZE, skip } });
+  const resource = useArrayResource('/api/v2/admin/users/list', {
+    body: { limit: PAGE_SIZE, skip },
+    cachePrefix: 'users:',
+    cacheTtlMs: skip > 0 ? 10 * 60 * 1000 : 3 * 60 * 1000,
+  });
   const columns = [
     { key: '_id', header: 'User ID', sortable: true, width: pixel(180), render: (r) => <Text type="code" size="sm">{r._id}</Text> },
     { key: 'name', header: 'Customer', sortable: true, render: (r) => <HStack gap={2} vAlign="center"><InitialsAvatar name={r.name || 'Unknown user'} size="sm" /><VStack gap={0}><Text size="sm" weight="medium">{r.name || 'Unknown user'}</Text><Text type="supporting" size="sm">{valueOrDash(r.mobile)}</Text></VStack></HStack> },
@@ -200,7 +220,12 @@ function numericError(value, integer) {
 }
 
 export function Referrals() {
-  const resource = useArrayResource('/api/v2/admin/referral/config', { method: 'GET', validate: validateConfigs });
+  const resource = useArrayResource('/api/v2/admin/referral/config', {
+    method: 'GET',
+    validate: validateConfigs,
+    cachePrefix: 'referrals:',
+    cacheTtlMs: 5 * 60 * 1000,
+  });
   const [drafts, setDrafts] = useState([]);
   const [baseline, setBaseline] = useState([]);
   const [saving, setSaving] = useState(false);
@@ -291,7 +316,10 @@ export function Referrals() {
 }
 
 export function Feedback() {
-  const resource = useArrayResource('/api/v2/admin/feedback/list');
+  const resource = useArrayResource('/api/v2/admin/feedback/list', {
+    cachePrefix: 'feedback:',
+    cacheTtlMs: 3 * 60 * 1000,
+  });
   const feedback = resource.data.map((row) => ({ ...row, user_label: row.user_name || row.user_id || 'Unknown user', driver_label: row.driver_name || row.driver_id || 'Unknown driver' }));
   const ratings = feedback.map((row) => row.rating).filter((rating) => Number.isFinite(rating) && rating >= 1 && rating <= 5);
   const count = ratings.length;

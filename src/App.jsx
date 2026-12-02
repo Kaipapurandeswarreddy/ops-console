@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
 import { AppShell } from '@astryxdesign/core/AppShell';
 import { SideNav, SideNavSection, SideNavItem } from '@astryxdesign/core/SideNav';
 import { TopNav } from '@astryxdesign/core/TopNav';
@@ -14,24 +14,35 @@ import { HStack } from '@astryxdesign/core/HStack';
 import { VStack } from '@astryxdesign/core/VStack';
 import { StackItem } from '@astryxdesign/core/Stack';
 import { useStore } from './store.jsx';
-import { Aurora, sound, useHaptic } from './ui.jsx';
+import { Aurora, GlassCard, sound, useHaptic } from './ui.jsx';
 import { api, setOnUnauthorized } from './api.js';
+import { invalidateCachedPrefix } from './cache/db.js';
 import { useCentrifugeChannel } from './adminSocket.js';
 import * as I from './icons.jsx';
 import { NAV, ALL_PAGES, pageMeta } from './data.js';
 import Login from './Login.jsx';
 
-import Dashboard from './pages/Dashboard.jsx';
-import LiveMap from './pages/LiveMap.jsx';
-import Bookings from './pages/Bookings.jsx';
-import Approvals from './pages/Approvals.jsx';
-import { Sos } from './pages/Operations.jsx';
-import { Drivers, AmbTypes, Hospitals, Onboarding } from './pages/Fleet.jsx';
-import { Users, Referrals, Feedback } from './pages/Customers.jsx';
-import { Analytics, Cities } from './pages/Insights.jsx';
-import PricingRegions from './pages/Pricing.jsx';
-import Finance from './pages/Finance.jsx';
-import { Staff, Audit, Settings } from './pages/Admin.jsx';
+const lazyNamed = (loader, name) => lazy(() => loader().then((m) => ({ default: m[name] })));
+
+const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
+const LiveMap = lazy(() => import('./pages/LiveMap.jsx'));
+const Bookings = lazy(() => import('./pages/Bookings.jsx'));
+const Approvals = lazy(() => import('./pages/Approvals.jsx'));
+const Sos = lazyNamed(() => import('./pages/Operations.jsx'), 'Sos');
+const Drivers = lazyNamed(() => import('./pages/Fleet.jsx'), 'Drivers');
+const AmbTypes = lazyNamed(() => import('./pages/Fleet.jsx'), 'AmbTypes');
+const Hospitals = lazyNamed(() => import('./pages/Fleet.jsx'), 'Hospitals');
+const Onboarding = lazyNamed(() => import('./pages/Fleet.jsx'), 'Onboarding');
+const Users = lazyNamed(() => import('./pages/Customers.jsx'), 'Users');
+const Referrals = lazyNamed(() => import('./pages/Customers.jsx'), 'Referrals');
+const Feedback = lazyNamed(() => import('./pages/Customers.jsx'), 'Feedback');
+const Analytics = lazyNamed(() => import('./pages/Insights.jsx'), 'Analytics');
+const Cities = lazyNamed(() => import('./pages/Insights.jsx'), 'Cities');
+const PricingRegions = lazy(() => import('./pages/Pricing.jsx'));
+const Finance = lazy(() => import('./pages/Finance.jsx'));
+const Staff = lazyNamed(() => import('./pages/Admin.jsx'), 'Staff');
+const Audit = lazy(() => import('./pages/Audit.jsx'));
+const Settings = lazyNamed(() => import('./pages/Admin.jsx'), 'Settings');
 
 const PAGES = {
   dashboard: Dashboard, livemap: LiveMap, bookings: Bookings, approvals: Approvals,
@@ -175,11 +186,14 @@ export default function App() {
     if (message?.type !== 'ADMIN_ACTIVITY') return;
     const ch = message.payload?.channel;
     if (['ride:requested', 'ride:accepted', 'ride:arrived', 'ride:started', 'ride:completed', 'ride:cancelled'].includes(ch)) {
+      invalidateCachedPrefix('analytics:');
       loadBadges();
     }
   }, [loadBadges]);
 
   const onApprovalQueueEvent = useCallback(() => {
+    invalidateCachedPrefix('drivers:');
+    invalidateCachedPrefix('onboarding:');
     loadBadges();
   }, [loadBadges]);
 
@@ -519,7 +533,11 @@ export default function App() {
             <div ref={rubberRef} className="lg-rubber-canvas">
               <div key={view} className="lg-page">
                 {!meta.ready && <div role="note" className="lg-glass" style={{ padding: 16, marginBottom: 20, border: '1px solid var(--color-warning)', borderRadius: 16 }}><Text weight="semibold">{preview ? 'Design preview — sample data only' : 'Local appearance settings'}</Text><br /><Text size="sm">{preview ? 'This page is not connected to operational data. Preview controls are disabled; no real alerts, metrics or staff changes are shown.' : 'Appearance changes affect this browser only. Dispatch and notification settings below are previews, not backend configuration.'}</Text></div>}
-                <div inert={preview || undefined}><Page /></div>
+                <div inert={preview || undefined}>
+                  <Suspense fallback={<GlassCard padding={5}><Text type="supporting" role="status">Loading view…</Text></GlassCard>}>
+                    <Page />
+                  </Suspense>
+                </div>
               </div>
             </div>
           </div>

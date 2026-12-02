@@ -14,7 +14,7 @@ import { pixel, proportional } from '@astryxdesign/core/Table';
 import { useStore } from '../store.jsx';
 import { api } from '../api.js';
 import { useCentrifugeChannel } from '../adminSocket.js';
-import { getCatalog, setCatalog, invalidateCatalog } from '../cache/db.js';
+import { getCatalog, setCatalog, invalidateCatalog, getCachedPage, setCachedPage, invalidateCachedPrefix } from '../cache/db.js';
 import { RecordTablePage, DocumentLink as DocLink, useAmbulanceTypes, resolveMediaSource } from './common.jsx';
 import { GlassCard, TypeBadge, DetailRow, InitialsAvatar, PageHeader, EmptyState, Segmented, fmtMoney, fmtDate, fmtTime, sound, parseDecimal } from '../ui.jsx';
 import * as I from '../icons.jsx';
@@ -259,14 +259,41 @@ export function Drivers() {
     return () => window.clearInterval(timer);
   }, [loadFleet]);
 
-  const load = () => { setRevision((r) => r + 1); loadFleet(); };
+  const load = () => {
+    invalidateCachedPrefix('drivers:');
+    setRevision((r) => r + 1);
+    loadFleet();
+  };
   useEffect(() => {
     const controller = new AbortController();
+    const cacheKey = `drivers:${skip}`;
+    const cacheTTL = skip > 0 ? 10 * 60 * 1000 : 3 * 60 * 1000;
     setError(''); setBusy(true);
-    api('/api/v2/admin/drivers/list', { body: { skip }, signal: controller.signal })
-      .then((res) => { if (!controller.signal.aborted) { setRows(res.data || []); setTotal(res.total); } })
-      .catch((e) => { if (!controller.signal.aborted) setError(e.message || 'Failed to load drivers'); })
-      .finally(() => { if (!controller.signal.aborted) setBusy(false); });
+    (async () => {
+      try {
+        if (revision === 0) {
+          const cached = await getCachedPage(cacheKey, cacheTTL);
+          if (cached && Array.isArray(cached.data) && !controller.signal.aborted) {
+            setRows(cached.data);
+            setTotal(cached.total || 0);
+            setBusy(false);
+            return;
+          }
+        }
+        const res = await api('/api/v2/admin/drivers/list', { body: { skip }, signal: controller.signal });
+        if (!controller.signal.aborted) {
+          const list = res.data || [];
+          const count = res.total || 0;
+          await setCachedPage(cacheKey, list, count);
+          setRows(list);
+          setTotal(count);
+        }
+      } catch (e) {
+        if (!controller.signal.aborted) setError(e.message || 'Failed to load drivers');
+      } finally {
+        if (!controller.signal.aborted) setBusy(false);
+      }
+    })();
     return () => controller.abort();
   }, [skip, revision]);
 
@@ -327,6 +354,7 @@ export function Drivers() {
       toast(`Wallet adjusted · new balance ${fmtMoney(res.wallet_balance)}`, 'success');
       const nb = res.wallet_balance;
       setRows((rs) => rs.map((x) => (x._id === d._id ? { ...x, wallet_balance: nb } : x)));
+      invalidateCachedPrefix('drivers:');
       setAdjusting(null); setDelta(''); setReason('');
     } catch (e) {
       toast(e.message || 'Adjustment failed', 'error');
@@ -341,6 +369,7 @@ export function Drivers() {
     setSaving(true);
     try {
       await api('/api/v2/admin/drivers/delete', { body: { id: d._id } });
+      await invalidateCachedPrefix('drivers:');
       sound.play('delete');
       toast(`${d.name} deleted`, 'success');
       setDeleting(null);
@@ -802,19 +831,42 @@ export function Hospitals() {
   const [saveError, setSaveError] = useState('');
   useEffect(() => {
     const controller = new AbortController();
+    const cacheKey = `hospitals:${skip}`;
+    const cacheTTL = skip > 0 ? 10 * 60 * 1000 : 5 * 60 * 1000;
     setLoading(true); setError('');
-    Promise.all([
-      api('/api/v2/shared/hospitals/list', { body: { limit: 50, skip }, signal: controller.signal }),
-      api('/api/v2/admin/hospital/mds/list', { signal: controller.signal }),
-    ]).then(([hospitals, directors]) => {
-      if (controller.signal.aborted) return;
-      setRows((hospitals || []).map((h) => ({ ...h, display_name: translated(h.name), display_address: translated(h.address), display_city: translated(h.city) })));
-      setMds(directors || []);
-    }).catch((e) => { if (!controller.signal.aborted) setError(e.message); })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    (async () => {
+      try {
+        if (revision === 0) {
+          const cached = await getCachedPage(cacheKey, cacheTTL);
+          if (cached?.data && !controller.signal.aborted) {
+            setRows(cached.data.hospitals || []);
+            setMds(cached.data.mds || []);
+            setLoading(false);
+            return;
+          }
+        }
+        const [hospitals, directors] = await Promise.all([
+          api('/api/v2/shared/hospitals/list', { body: { limit: 50, skip }, signal: controller.signal }),
+          api('/api/v2/admin/hospital/mds/list', { signal: controller.signal }),
+        ]);
+        if (controller.signal.aborted) return;
+        const mappedHospitals = (hospitals || []).map((h) => ({ ...h, display_name: translated(h.name), display_address: translated(h.address), display_city: translated(h.city) }));
+        const mdList = directors || [];
+        await setCachedPage(cacheKey, { hospitals: mappedHospitals, mds: mdList }, mappedHospitals.length);
+        setRows(mappedHospitals);
+        setMds(mdList);
+      } catch (e) {
+        if (!controller.signal.aborted) setError(e.message);
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    })();
     return () => controller.abort();
   }, [skip, revision]);
-  const refresh = () => setRevision((r) => r + 1);
+  const refresh = () => {
+    invalidateCachedPrefix('hospitals:');
+    setRevision((r) => r + 1);
+  };
   const edit = (row) => { setSaveError(''); setEditing(row); };
   const confirm = (kind, row) => { setSaveError(''); setAction({ kind, row }); };
   const save = async (body) => {
@@ -822,6 +874,7 @@ export function Hospitals() {
     setSaving(true); setSaveError('');
     try {
       await api(`/api/v2/admin/hospitals/${body._id ? 'update' : 'add'}`, { body });
+      await invalidateCachedPrefix('hospitals:');
       setEditing(null); refresh(); toast('Hospital saved', 'success');
     } catch (e) { setSaveError(e.message); }
     finally { setSaving(false); }
@@ -833,6 +886,7 @@ export function Hospitals() {
       await api(action.kind === 'hospital-delete' ? '/api/v2/admin/hospitals/delete' : `/api/v2/admin/hospital/mds/${action.kind}`, {
         body: action.kind === 'hospital-delete' ? { hospital_id: action.row._id } : { id: action.row._id },
       });
+      await invalidateCachedPrefix('hospitals:');
       setAction(null); setSkip(0); refresh(); toast('Action completed', 'success');
     } catch (e) { setSaveError(e.message); }
     finally { setSaving(false); }
@@ -911,13 +965,37 @@ export function Onboarding() {
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const refresh = () => {
+    invalidateCachedPrefix('onboarding:');
+    setRevision((r) => r + 1);
+  };
   useEffect(() => {
     const controller = new AbortController();
+    const cacheKey = `onboarding:${skip}`;
+    const cacheTTL = skip > 0 ? 10 * 60 * 1000 : 3 * 60 * 1000;
     setLoading(true); setError('');
-    api('/api/v2/admin/drivers/unverified/list/all', { body: { limit: 50, skip }, signal: controller.signal })
-      .then((list) => { if (!controller.signal.aborted) setRows((list || []).map((r) => ({ ...r, stage: r.error_message ? 'Rejected' : r.under_progress ? 'In review' : 'Pending' }))); })
-      .catch((e) => { if (!controller.signal.aborted) setError(e.message); })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    (async () => {
+      try {
+        if (revision === 0) {
+          const cached = await getCachedPage(cacheKey, cacheTTL);
+          if (cached && Array.isArray(cached.data) && !controller.signal.aborted) {
+            setRows(cached.data);
+            setLoading(false);
+            return;
+          }
+        }
+        const list = await api('/api/v2/admin/drivers/unverified/list/all', { body: { limit: 50, skip }, signal: controller.signal });
+        if (!controller.signal.aborted) {
+          const mapped = (list || []).map((r) => ({ ...r, stage: r.error_message ? 'Rejected' : r.under_progress ? 'In review' : 'Pending' }));
+          await setCachedPage(cacheKey, mapped, mapped.length);
+          setRows(mapped);
+        }
+      } catch (e) {
+        if (!controller.signal.aborted) setError(e.message);
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    })();
     return () => controller.abort();
   }, [skip, revision]);
   const displayRows = useMemo(
@@ -932,8 +1010,8 @@ export function Onboarding() {
     { key: '__open', header: '', width: pixel(76), align: 'end' },
   ];
   return <VStack gap={4}>
-    <HStack gap={2} wrap="wrap"><Button label="Review applications" onClick={() => navigate('approvals')} /><Button label="Approved drivers" variant="secondary" onClick={() => navigate('drivers')} /><StackItem size="fill" /><Button label="Refresh" variant="ghost" isDisabled={loading} onClick={() => setRevision((r) => r + 1)} /></HStack>
-    {loading || error ? <><PageHeader eyebrow="Fleet" title="Onboarding" subtitle="Driver applications and document review." /><GlassCard>{error ? <><Text role="alert" style={{ color: 'var(--color-error)' }}>{error}</Text><Button label="Retry" onClick={() => setRevision((r) => r + 1)} /></> : <Text>Loading applications…</Text>}</GlassCard></>
+    <HStack gap={2} wrap="wrap"><Button label="Review applications" onClick={() => navigate('approvals')} /><Button label="Approved drivers" variant="secondary" onClick={() => navigate('drivers')} /><StackItem size="fill" /><Button label="Refresh" variant="ghost" isDisabled={loading} onClick={refresh} /></HStack>
+    {loading || error ? <><PageHeader eyebrow="Fleet" title="Onboarding" subtitle="Driver applications and document review." /><GlassCard>{error ? <><Text role="alert" style={{ color: 'var(--color-error)' }}>{error}</Text><Button label="Retry" onClick={refresh} /></> : <Text>Loading applications…</Text>}</GlassCard></>
       : <RecordTablePage eyebrow="Fleet" title="Onboarding" subtitle="Stages come from submission and rejection status. Approved accounts move to Drivers. Search applies to this page."
         endpoint="POST /api/v2/admin/drivers/unverified/list/all" ready data={displayRows} idKey="_id" columns={columns} searchKeys={['_id', 'name', 'mobile', 'vehicle_type', 'vehicle_type_name']}
         filters={[{ key: 'stage', label: 'Stage', field: 'stage', options: ['Pending', 'In review', 'Rejected'].map((value) => ({ value, label: value })) }]}

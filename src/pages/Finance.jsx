@@ -27,7 +27,7 @@ import {
 } from '../ui.jsx';
 import { hue } from '../data.js';
 import * as I from '../icons.jsx';
-import { useAmbulanceTypes } from './common.jsx';
+import { useAmbulanceTypes, useDebouncedValue } from './common.jsx';
 
 const shortId = (id) => (id && id.length > 8 ? `${id.slice(0, 4)}…${id.slice(-4)}` : (id || '—'));
 
@@ -63,6 +63,9 @@ export default function Finance() {
   const [payStatus, setPayStatus] = useState('all');
   const [selectedPayment, setSelectedPayment] = useState(null);
 
+  const debouncedLedgerQuery = useDebouncedValue(ledgerQuery, 350);
+  const debouncedPaymentQuery = useDebouncedValue(paymentQuery, 350);
+
   // Compute date_from based on range
   const dateFrom = useMemo(() => {
     const now = new Date();
@@ -79,14 +82,24 @@ export default function Finance() {
   }, [range]);
 
   // Load Financial Summary
-  const loadSummary = useCallback(async () => {
+  const loadSummary = useCallback(async (force = false) => {
     setSummaryLoading(true);
+    const cacheKey = `finance_summary:${range}`;
     try {
+      if (!force) {
+        const cached = await getCachedPage(cacheKey, 60 * 1000);
+        if (cached?.data?.inflow) {
+          setSummary(cached.data);
+          setSummaryLoading(false);
+          return;
+        }
+      }
       const res = await api('/api/v2/admin/finance/summary', {
         method: 'POST',
         body: { date_from: dateFrom },
       });
       if (res && res.inflow) {
+        await setCachedPage(cacheKey, res, 1);
         setSummary(res);
       }
     } catch (err) {
@@ -94,13 +107,14 @@ export default function Finance() {
     } finally {
       setSummaryLoading(false);
     }
-  }, [dateFrom]);
+  }, [range, dateFrom]);
 
   // Load Ledger Transactions
   const loadLedger = useCallback(async (force = false) => {
     setLedgerLoading(true);
     setLedgerError('');
-    const cacheKey = `ledger:${range}:${txnType}:${ledgerStatus}:${ledgerDirection}:${ledgerQuery.trim()}:${ledgerOffset}`;
+    const q = debouncedLedgerQuery.trim();
+    const cacheKey = `ledger:${range}:${txnType}:${ledgerStatus}:${ledgerDirection}:${q}:${ledgerOffset}`;
     const cacheTTL = ledgerOffset > 0 ? 10 * 60 * 1000 : 60 * 1000;
     try {
       if (!force) {
@@ -117,7 +131,7 @@ export default function Finance() {
         txn_type: txnType === 'all' ? '' : txnType,
         status: ledgerStatus === 'all' ? '' : ledgerStatus,
         direction: ledgerDirection === 'all' ? '' : ledgerDirection,
-        search: ledgerQuery.trim(),
+        search: q,
         limit: 50,
         offset: ledgerOffset,
       };
@@ -138,13 +152,14 @@ export default function Finance() {
     } finally {
       setLedgerLoading(false);
     }
-  }, [range, dateFrom, txnType, ledgerStatus, ledgerDirection, ledgerQuery, ledgerOffset]);
+  }, [range, dateFrom, txnType, ledgerStatus, ledgerDirection, debouncedLedgerQuery, ledgerOffset]);
 
   // Load Ride Payments
   const loadPayments = useCallback(async (force = false) => {
     setPaymentLoading(true);
     setPaymentError('');
-    const cacheKey = `payments:${range}:${payMode}:${payStatus}:${paymentQuery.trim()}:${paymentOffset}`;
+    const q = debouncedPaymentQuery.trim();
+    const cacheKey = `payments:${range}:${payMode}:${payStatus}:${q}:${paymentOffset}`;
     const cacheTTL = paymentOffset > 0 ? 10 * 60 * 1000 : 60 * 1000;
     try {
       if (!force) {
@@ -159,7 +174,7 @@ export default function Finance() {
       const body = {
         date_from: dateFrom,
         payment_mode: payMode === 'all' ? '' : payMode,
-        search: paymentQuery.trim(),
+        search: q,
         limit: 50,
         offset: paymentOffset,
       };
@@ -183,7 +198,7 @@ export default function Finance() {
     } finally {
       setPaymentLoading(false);
     }
-  }, [range, dateFrom, payMode, payStatus, paymentQuery, paymentOffset]);
+  }, [range, dateFrom, payMode, payStatus, debouncedPaymentQuery, paymentOffset]);
 
   // Trigger loads on range/filter changes
   useEffect(() => {
@@ -537,7 +552,7 @@ export default function Finance() {
               isDisabled={summaryLoading || ledgerLoading || paymentLoading}
               onClick={() => {
                 sound.play('tap');
-                loadSummary();
+                loadSummary(true);
                 if (tab === 'ledger') loadLedger(true);
                 if (tab === 'payments') loadPayments(true);
               }}

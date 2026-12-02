@@ -23,6 +23,7 @@ import {
   fmtTime,
 } from '../ui.jsx';
 import * as I from '../icons.jsx';
+import { useDebouncedValue } from './common.jsx';
 
 const shortId = (id) => (id && id.length > 10 ? `${id.slice(0, 6)}…${id.slice(-4)}` : (id || '—'));
 
@@ -124,6 +125,7 @@ export default function Audit() {
 
   // Summary state
   const [summary, setSummary] = useState(null);
+  const debouncedSearch = useDebouncedValue(search, 350);
 
   // Compute date_from based on range
   const dateFrom = useMemo(() => {
@@ -138,25 +140,35 @@ export default function Audit() {
   }, [range]);
 
   // Load Overview Summary
-  const loadSummary = useCallback(async () => {
+  const loadSummary = useCallback(async (force = false) => {
+    const cacheKey = `audit_summary:${range}`;
     try {
+      if (!force) {
+        const cached = await getCachedPage(cacheKey, 60 * 1000);
+        if (cached?.data && cached.data.total_events !== undefined) {
+          setSummary(cached.data);
+          return;
+        }
+      }
       const res = await api('/api/v2/admin/audit/summary', {
         method: 'POST',
         body: { date_from: dateFrom },
       });
       if (res && res.total_events !== undefined) {
+        await setCachedPage(cacheKey, res, 1);
         setSummary(res);
       }
     } catch (err) {
       console.warn('Failed to fetch audit summary:', err);
     }
-  }, [dateFrom]);
+  }, [range, dateFrom]);
 
   // Load Audit Records
   const loadAuditLogs = useCallback(async (force = false) => {
     setLoading(true);
     setError('');
-    const cacheKey = `audit:${range}:${domain}:${selectedChannel}:${search.trim()}:${offset}`;
+    const q = debouncedSearch.trim();
+    const cacheKey = `audit:${range}:${domain}:${selectedChannel}:${q}:${offset}`;
     const cacheTTL = offset > 0 ? 10 * 60 * 1000 : 60 * 1000;
     try {
       if (!force) {
@@ -181,8 +193,8 @@ export default function Audit() {
       if (selectedChannel !== 'all') {
         body.channels = [selectedChannel];
       }
-      if (search.trim()) {
-        body.search = search.trim();
+      if (q) {
+        body.search = q;
       }
 
       const res = await api('/api/v2/admin/audit-logs/list', {
@@ -205,7 +217,7 @@ export default function Audit() {
     } finally {
       setLoading(false);
     }
-  }, [range, dateFrom, domain, selectedChannel, search, offset]);
+  }, [range, dateFrom, domain, selectedChannel, debouncedSearch, offset]);
 
   // Initial and reactive data fetching
   useEffect(() => {
@@ -476,7 +488,7 @@ export default function Audit() {
               icon={<I.IRefresh size={14} />}
               onClick={() => {
                 sound.play('tap');
-                loadSummary();
+                loadSummary(true);
                 loadAuditLogs(true);
               }}
             />

@@ -2,7 +2,7 @@ const DB_NAME = 'ambigo_ops_cache';
 const DB_VERSION = 1;
 const STORE_CATALOGS = 'catalogs';
 const STORE_PAGES = 'pages';
-const MAX_CACHED_PAGES = 60;
+const MAX_CACHED_PAGES = 200;
 
 let dbPromise = null;
 
@@ -160,6 +160,31 @@ export async function setCachedPage(cacheKey, data, total = 0) {
     if (db) await pruneOldPages(db);
   }
   return ok;
+}
+
+export async function invalidateCachedPrefix(prefix) {
+  if (!prefix) return;
+  const db = await openCacheDB();
+  if (!db) return;
+  await new Promise((resolve) => {
+    try {
+      const tx = db.transaction(STORE_PAGES, 'readwrite');
+      const store = tx.objectStore(STORE_PAGES);
+      const req = store.openCursor();
+      req.onsuccess = (ev) => {
+        const cursor = ev.target.result;
+        if (!cursor) return;
+        if (typeof cursor.key === 'string' && cursor.key.startsWith(prefix)) {
+          cursor.delete();
+        }
+        cursor.continue();
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
 }
 
 export async function clearOpsCache() {

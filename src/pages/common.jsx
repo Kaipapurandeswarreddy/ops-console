@@ -13,6 +13,16 @@ import { Selector } from '@astryxdesign/core/Selector';
 import { GlassCard, DataTable, DetailDrawer, SearchField, useSortFilter, PageHeader, sound } from '../ui.jsx';
 import * as I from '../icons.jsx';
 
+/** Debounces rapid value changes (e.g., search inputs) before querying backend endpoints. */
+export function useDebouncedValue(value, delayMs = 350) {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(value), delayMs);
+    return () => window.clearTimeout(timer);
+  }, [value, delayMs]);
+  return debounced;
+}
+
 /** Loads the ambulance type catalog (cached in IndexedDB with version check) and exposes ID -> name lookup helpers. */
 export function useAmbulanceTypes() {
   const [types, setTypes] = useState([]);
@@ -42,7 +52,12 @@ export function useAmbulanceTypes() {
   }, []);
 
   const typeById = useMemo(
-    () => Object.fromEntries(types.map((t) => [t._id, t.name || t._id])),
+    () => Object.fromEntries(types.map((t) => {
+      const label = typeof t.name === 'string'
+        ? t.name
+        : (t.name?.en || Object.values(t.name || {})[0] || t._id);
+      return [t._id, label || t._id];
+    })),
     [types],
   );
   const typeName = useCallback(
