@@ -1,1 +1,4 @@
 node_modules/
+dist/
+AGENTS.md
+.kilo/

@@ -66,7 +66,7 @@ function NavContent({ onNavigate }) {
   const go = (id) => { navigate(id); onNavigate?.(); };
   return (
     <SideNav
-      header={<HStack gap={2.5} vAlign="center" padding={3} style={{ padding: '18px 16px' }}><Logo /><VStack gap={0}><Text weight="bold" style={{ letterSpacing: '-0.02em', fontSize: 17 }}>Ambigo</Text><Text type="supporting" size="sm" style={{ fontSize: 11 }}>Ops Console</Text></VStack></HStack>}
+      header={<HStack vAlign="center" padding={3} style={{ padding: '18px 16px', gap: 'clamp(8px, 1vw + 5px, 16px)' }}><Logo /><VStack gap={0}><Text weight="bold" style={{ letterSpacing: '-0.02em', fontSize: 17 }}>Ambigo</Text><Text type="supporting" size="sm" style={{ fontSize: 11 }}>Ops Console</Text></VStack></HStack>}
       footer={<HStack gap={2} vAlign="center" style={{ padding: '12px 16px', borderTop: '1px solid var(--color-border)' }}><Text type="supporting" size="sm">Admin operations</Text></HStack>}>
       {NAV.map((g) => (
         <SideNavSection key={g.group} title={g.group}>
