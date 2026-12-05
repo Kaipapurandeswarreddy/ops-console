@@ -571,6 +571,16 @@ dialog {
   }
 }
 
+/* Astryx Tooltip uses an "inverted" palette (bg: --color-text-primary, text:
+   --color-background-surface). In dark mode --color-text-primary is near-white
+   and --color-background-surface is near-transparent white, so the hover label
+   renders white-on-white (contrast 1:1). Re-invert for dark mode: light chip,
+   dark text. */
+[data-theme='dark'] [role='tooltip'] {
+  background-color: var(--color-text-primary);
+  color: var(--color-background-body);
+}
+
 /* Segmented tracks carry the quiet --color-neutral tint; give the selected
    segment a raised glass surface so the state reads at a glance. The moving
    lens copies this resolved value, so it stays in sync while animating. */

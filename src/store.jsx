@@ -11,15 +11,19 @@ const USER_KEY = 'ambigo_ops_user';
 const VIEW_KEY = 'ambigo_ops_view';
 const VALID_VIEWS = new Set(seed.ALL_PAGES.map((p) => p.id));
 
-function parseViewFromHash() {
+const BASE_PATH = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+
+function parseViewFromPath() {
   if (typeof window === 'undefined') return null;
-  const raw = window.location.hash.replace(/^#\/?/, '').split('?')[0].trim();
+  let path = window.location.pathname.replace(/\/+$/, '');
+  if (BASE_PATH && path.startsWith(BASE_PATH)) path = path.slice(BASE_PATH.length);
+  const raw = path.replace(/^\/+/, '').trim();
   return VALID_VIEWS.has(raw) ? raw : null;
 }
 
 function getInitialView() {
-  const fromHash = parseViewFromHash();
-  if (fromHash) return fromHash;
+  const fromPath = parseViewFromPath();
+  if (fromPath) return fromPath;
   try {
     const stored = sessionStorage.getItem(VIEW_KEY);
     if (stored && VALID_VIEWS.has(stored)) return stored;
@@ -62,24 +66,24 @@ export function StoreProvider({ children }) {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const expectedHash = `#/${view}`;
-    if (window.location.hash !== expectedHash) {
-      window.history.replaceState(null, '', expectedHash);
+    const expectedPath = `${BASE_PATH}/${view}`;
+    if (window.location.pathname !== expectedPath) {
+      window.history.replaceState(null, '', expectedPath);
     }
     try { sessionStorage.setItem(VIEW_KEY, view); } catch {}
   }, [view]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const onHashChange = () => {
-      const next = parseViewFromHash();
+    const onPopState = () => {
+      const next = parseViewFromPath();
       if (next) {
         setView(next);
         try { sessionStorage.setItem(VIEW_KEY, next); } catch {}
       }
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   const navigate = useCallback((id) => {
@@ -88,9 +92,9 @@ export function StoreProvider({ children }) {
       if (prev !== target) sound.play('tap');
       return target;
     });
-    const nextHash = `#/${target}`;
-    if (typeof window !== 'undefined' && window.location.hash !== nextHash) {
-      window.history.pushState(null, '', nextHash);
+    const nextPath = `${BASE_PATH}/${target}`;
+    if (typeof window !== 'undefined' && window.location.pathname !== nextPath) {
+      window.history.pushState(null, '', nextPath);
     }
     try { sessionStorage.setItem(VIEW_KEY, target); } catch {}
   }, []);
@@ -103,7 +107,7 @@ export function StoreProvider({ children }) {
       sessionStorage.removeItem(VIEW_KEY);
     } catch {}
     if (typeof window !== 'undefined') {
-      window.history.replaceState(null, '', '#/dashboard');
+      window.history.replaceState(null, '', `${BASE_PATH}/dashboard`);
     }
     clearOpsCache();
     setTokenState(null);
