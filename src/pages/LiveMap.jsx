@@ -16,24 +16,58 @@ import * as I from '../icons.jsx';
 import { hue } from '../data.js';
 
 const HYDERABAD = [17.385, 78.4867];
+const DRIVER_MARKER_SIZE = 40;
+const HOSPITAL_MARKER_SIZE = 36;
 const statusColor = { available: hue(2), busy: hue(0), offline: 'rgba(150,160,180,0.5)' };
 const shortRef = (id) => String(id || '').replaceAll('-', '').slice(-6).toUpperCase();
 const validLocation = ({ lat, lng }) => Number.isFinite(lat) && Number.isFinite(lng);
 
-const driverIcons = Object.fromEntries(['available', 'busy', 'offline'].map((status) => [status, L.divIcon({
-  className: `lg-map-marker lg-map-driver-${status}`,
-  html: '<span class="lg-map-driver-dot"></span>',
-  iconSize: [28, 28],
-  iconAnchor: [14, 14],
-  popupAnchor: [0, -14],
-})]));
-const hospitalIcon = L.divIcon({
-  className: 'lg-map-marker lg-map-hospital-marker',
-  html: '<span class="lg-map-hospital-cross"></span>',
-  iconSize: [28, 28],
-  iconAnchor: [14, 14],
-  popupAnchor: [0, -14],
-});
+const DRIVER_IMAGE_SIZE = 30;
+const DEFAULT_DRIVER_IMAGE = '/basic_life_support.png';
+const VEHICLE_IMAGE_BY_TYPE = [
+  { match: /\b(bls|basic life support)\b/i, src: '/basic_life_support.png' },
+  { match: /\b(als|advanced? life support)\b/i, src: '/advance_life_support.png' },
+  { match: /patient[ _-]*transport|\b(pts|transport)\b/i, src: '/patient_transport.png' },
+  { match: /car[ _-]*cab|carcab/i, src: '/ambigo_carcab.png' },
+  { match: /ambigo[ _-]*auto|\bauto\b/i, src: '/ambigoAuto.png' },
+];
+const driverIconCache = new Map();
+
+function getDriverImage(vehicleType) {
+  const normalizedType = String(vehicleType || '').trim()
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ');
+  const typeImage = VEHICLE_IMAGE_BY_TYPE.find(({ match }) => match.test(normalizedType));
+  return typeImage?.src || DEFAULT_DRIVER_IMAGE;
+}
+
+function getDriverIcon(vehicleType, status) {
+  const image = getDriverImage(vehicleType);
+  const normalizedStatus = status === 'online' ? 'available' : (['available', 'busy', 'offline'].includes(status) ? status : 'offline');
+  const cacheKey = `${image}:${normalizedStatus}`;
+  if (!driverIconCache.has(cacheKey)) {
+    driverIconCache.set(cacheKey, L.divIcon({
+      className: `lg-map-marker lg-map-driver-${normalizedStatus}`,
+      html: `<span class="lg-map-driver-ring"></span><img class="lg-map-driver-image" src="${image}" alt="" style="width:${DRIVER_IMAGE_SIZE}px;height:${DRIVER_IMAGE_SIZE}px" />`,
+      iconSize: [DRIVER_MARKER_SIZE, DRIVER_MARKER_SIZE],
+      iconAnchor: [DRIVER_MARKER_SIZE / 2, DRIVER_MARKER_SIZE / 2],
+      popupAnchor: [0, -DRIVER_MARKER_SIZE / 2],
+    }));
+  }
+  return driverIconCache.get(cacheKey);
+}
+
+function getHospitalIcon() {
+  return L.divIcon({
+    className: 'lg-map-marker lg-map-hospital-marker',
+    html: '<img class="lg-map-hospital-image" src="/hospital.webp" alt="" />',
+    iconSize: [HOSPITAL_MARKER_SIZE, HOSPITAL_MARKER_SIZE],
+    iconAnchor: [HOSPITAL_MARKER_SIZE / 2, HOSPITAL_MARKER_SIZE / 2],
+    popupAnchor: [0, -HOSPITAL_MARKER_SIZE / 2],
+  });
+}
+
+const hospitalIcon = getHospitalIcon();
 
 function translated(value, fallback) {
   if (typeof value === 'string') return value;
@@ -535,7 +569,7 @@ export default function LiveMap() {
             const snappedPos = isActiveRide && routePoints.length > 1 ? snapToPolyline(rawLat, rawLng, routePoints) : null;
             const markerPos = snappedPos || [rawLat, rawLng];
             return (
-              <Marker key={driver.id} position={markerPos} icon={driverIcons[driver.status] || driverIcons.offline}
+              <Marker key={driver.id} position={markerPos} icon={getDriverIcon(typeById[driver.typeId] || driver.typeId, driver.status)}
                 eventHandlers={{ click: () => selectRideOnMap(driver) }}>
                 <Popup>
                   <VStack gap={3} style={{ minWidth: 220 }}>
