@@ -9,9 +9,18 @@ import { clearOpsCache } from './cache/db.js';
 const StoreContext = createContext(null);
 const USER_KEY = 'ambigo_ops_user';
 const VIEW_KEY = 'ambigo_ops_view';
+const MODE_KEY = 'ambigo_ops_mode';
 const VALID_VIEWS = new Set(seed.ALL_PAGES.map((p) => p.id));
 
 const BASE_PATH = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+
+function getInitialMode() {
+  try {
+    const stored = localStorage.getItem(MODE_KEY);
+    if (stored === 'light' || stored === 'dark') return stored;
+  } catch {}
+  return 'dark';
+}
 
 function parseViewFromPath() {
   if (typeof window === 'undefined') return null;
@@ -42,7 +51,7 @@ function getStoredUser() {
 
 export function StoreProvider({ children }) {
   const [view, setView] = useState(getInitialView);
-  const [mode, setMode] = useState('dark');
+  const [mode, setMode] = useState(getInitialMode);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [intent, setIntent] = useState(null);
   const [appearance, setAppearance] = useState({ hue: 22, blur: 26, alpha: 1, motion: 1, grain: 1, sound: true });
@@ -63,6 +72,10 @@ export function StoreProvider({ children }) {
   const [ambTypes, setAmbTypes] = useState(seed.ambulanceTypes);
 
   useEffect(() => { sound.setEnabled(appearance.sound); }, [appearance.sound]);
+
+  useEffect(() => {
+    try { localStorage.setItem(MODE_KEY, mode); } catch {}
+  }, [mode]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;

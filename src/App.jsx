@@ -54,9 +54,13 @@ const PAGES = {
 
 function Logo({ size = 34 }) {
   return (
-    <span style={{ display: 'inline-flex', width: size, height: size, borderRadius: 11, alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(140deg, hsl(var(--lg-hue) 95% 60%), hsl(calc(var(--lg-hue) + 28) 92% 52%))', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.5), 0 6px 18px -6px hsl(var(--lg-hue) 90% 50% / 0.7)', flexShrink: 0 }}>
-      <svg width={size * 0.62} height={size * 0.62} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12h3l2-5 4 10 2-5h7" /></svg>
-    </span>
+    <img
+      src={`${import.meta.env.BASE_URL}ambigo_logo.webp`}
+      alt=""
+      width={size}
+      height={size}
+      style={{ display: 'block', width: size, height: size, objectFit: 'contain', borderRadius: 9, flexShrink: 0 }}
+    />
   );
 }
 
