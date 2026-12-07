@@ -13,7 +13,7 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { HStack } from '@astryxdesign/core/HStack';
 import { VStack } from '@astryxdesign/core/VStack';
 import { StackItem } from '@astryxdesign/core/Stack';
-import { useStore } from './store.jsx';
+import { useStore, useBadges } from './store.jsx';
 import { Aurora, GlassCard, sound, useHaptic } from './ui.jsx';
 import { api, setOnUnauthorized } from './api.js';
 import { invalidateCachedPrefix } from './cache/db.js';
@@ -65,7 +65,8 @@ function Logo({ size = 34 }) {
 }
 
 function NavContent({ onNavigate }) {
-  const { view, navigate, badges } = useStore();
+  const { view, navigate } = useStore();
+  const badges = useBadges();
   const liveBadge = { sos: 0, approvals: badges.approvals, bookings: badges.bookings };
   const go = (id) => { navigate(id); onNavigate?.(); };
   return (

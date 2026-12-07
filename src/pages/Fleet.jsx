@@ -14,8 +14,8 @@ import { pixel, proportional } from '@astryxdesign/core/Table';
 import { useStore } from '../store.jsx';
 import { api } from '../api.js';
 import { useCentrifugeChannel } from '../adminSocket.js';
-import { getCatalog, setCatalog, invalidateCatalog, getCachedPage, setCachedPage, invalidateCachedPrefix } from '../cache/db.js';
-import { RecordTablePage, DocumentLink as DocLink, useAmbulanceTypes, resolveMediaSource } from './common.jsx';
+import { invalidateCatalog, getCachedPage, setCachedPage, invalidateCachedPrefix } from '../cache/db.js';
+import { RecordTablePage, DocumentLink as DocLink, useAmbulanceTypes, loadAmbulanceTypesCatalog, resolveMediaSource } from './common.jsx';
 import { GlassCard, TypeBadge, DetailRow, InitialsAvatar, PageHeader, EmptyState, Segmented, fmtMoney, fmtDate, fmtTime, sound, parseDecimal } from '../ui.jsx';
 import * as I from '../icons.jsx';
 import { hue } from '../data.js';
@@ -638,18 +638,7 @@ export function AmbTypes() {
   const load = useCallback(async (force = false) => {
     setError('');
     try {
-      const [cached, ver] = await Promise.all([
-        force ? null : getCatalog('ambulance_types', 15 * 60 * 1000),
-        api('/api/v2/shared/updates/ambulance_types/check').catch(() => ''),
-      ]);
-      const verStr = String(ver ?? '');
-      if (cached?.fresh && (!verStr || cached.version === verStr)) {
-        setRows(cached.data);
-        return;
-      }
-      const list = await api('/api/v2/admin/ambulance_types', { method: 'GET' });
-      const normalized = Array.isArray(list) ? list : [];
-      await setCatalog('ambulance_types', normalized, verStr);
+      const normalized = await loadAmbulanceTypesCatalog(force);
       setRows(normalized);
     } catch (e) {
       setError(e.message || 'Failed to load ambulance types');
@@ -874,7 +863,7 @@ export function Hospitals() {
     setSaving(true); setSaveError('');
     try {
       await api(`/api/v2/admin/hospitals/${body._id ? 'update' : 'add'}`, { body });
-      await invalidateCachedPrefix('hospitals:');
+      await Promise.all([invalidateCachedPrefix('hospitals:'), invalidateCatalog('livemap_hospitals')]);
       setEditing(null); refresh(); toast('Hospital saved', 'success');
     } catch (e) { setSaveError(e.message); }
     finally { setSaving(false); }
@@ -886,7 +875,7 @@ export function Hospitals() {
       await api(action.kind === 'hospital-delete' ? '/api/v2/admin/hospitals/delete' : `/api/v2/admin/hospital/mds/${action.kind}`, {
         body: action.kind === 'hospital-delete' ? { hospital_id: action.row._id } : { id: action.row._id },
       });
-      await invalidateCachedPrefix('hospitals:');
+      await Promise.all([invalidateCachedPrefix('hospitals:'), invalidateCatalog('livemap_hospitals')]);
       setAction(null); setSkip(0); refresh(); toast('Action completed', 'success');
     } catch (e) { setSaveError(e.message); }
     finally { setSaving(false); }

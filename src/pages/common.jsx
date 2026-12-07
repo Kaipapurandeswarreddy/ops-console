@@ -23,31 +23,35 @@ export function useDebouncedValue(value, delayMs = 350) {
   return debounced;
 }
 
+/** Fetches ambulance types using the IndexedDB catalog cache and version check. */
+export async function loadAmbulanceTypesCatalog(force = false) {
+  const [cached, ver] = await Promise.all([
+    force ? null : getCatalog('ambulance_types', 15 * 60 * 1000),
+    api('/api/v2/shared/updates/ambulance_types/check').catch(() => ''),
+  ]);
+  const verStr = String(ver ?? '');
+  if (cached?.fresh && (!verStr || cached.version === verStr)) {
+    return Array.isArray(cached.data) ? cached.data : [];
+  }
+  const list = await api('/api/v2/admin/ambulance_types', { method: 'GET' });
+  const normalized = Array.isArray(list) ? list : [];
+  await setCatalog('ambulance_types', normalized, verStr);
+  return normalized;
+}
+
 /** Loads the ambulance type catalog (cached in IndexedDB with version check) and exposes ID -> name lookup helpers. */
 export function useAmbulanceTypes() {
   const [types, setTypes] = useState([]);
 
   useEffect(() => {
     let active = true;
-    (async () => {
-      try {
-        const [cached, ver] = await Promise.all([
-          getCatalog('ambulance_types', 15 * 60 * 1000),
-          api('/api/v2/shared/updates/ambulance_types/check').catch(() => ''),
-        ]);
-        const verStr = String(ver ?? '');
-        if (cached?.fresh && (!verStr || cached.version === verStr)) {
-          if (active) setTypes(Array.isArray(cached.data) ? cached.data : []);
-          return;
-        }
-        const list = await api('/api/v2/admin/ambulance_types', { method: 'GET' });
-        const normalized = Array.isArray(list) ? list : [];
-        await setCatalog('ambulance_types', normalized, verStr);
+    loadAmbulanceTypesCatalog(false)
+      .then((normalized) => {
         if (active) setTypes(normalized);
-      } catch {
+      })
+      .catch(() => {
         // Callers fall back to the raw value if the catalog cannot be reached.
-      }
-    })();
+      });
     return () => { active = false; };
   }, []);
 

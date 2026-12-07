@@ -1,16 +1,17 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { flushSync } from 'react-dom';
-import * as seed from './data.js';
+import { ALL_PAGES } from './data.js';
 import { sound } from './ui.jsx';
 import { getToken, setToken as persistToken, clearToken, api } from './api.js';
 import { resetCentrifugeClient } from './adminSocket.js';
 import { clearOpsCache } from './cache/db.js';
 
 const StoreContext = createContext(null);
+const BadgesContext = createContext({ approvals: 0, bookings: 0 });
 const USER_KEY = 'ambigo_ops_user';
 const VIEW_KEY = 'ambigo_ops_view';
 const MODE_KEY = 'ambigo_ops_mode';
-const VALID_VIEWS = new Set(seed.ALL_PAGES.map((p) => p.id));
+const VALID_VIEWS = new Set(ALL_PAGES.map((p) => p.id));
 
 const BASE_PATH = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
 
@@ -22,11 +23,15 @@ function getInitialMode() {
   return 'dark';
 }
 
-function parseViewFromPath() {
-  if (typeof window === 'undefined') return null;
+function getRelativePath() {
+  if (typeof window === 'undefined') return '';
   let path = window.location.pathname.replace(/\/+$/, '');
   if (BASE_PATH && path.startsWith(BASE_PATH)) path = path.slice(BASE_PATH.length);
-  const raw = path.replace(/^\/+/, '').trim();
+  return path.replace(/^\/+/, '').trim();
+}
+
+function parseViewFromPath() {
+  const raw = getRelativePath();
   return VALID_VIEWS.has(raw) ? raw : null;
 }
 
@@ -59,18 +64,6 @@ export function StoreProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(getStoredUser);
   const [badges, setBadges] = useState({ approvals: 0, bookings: 0 });
 
-  const [bookings, setBookings] = useState(seed.bookings);
-  const [approvals, setApprovals] = useState(seed.approvals);
-  const [drivers, setDrivers] = useState(seed.drivers);
-  const [hospitals, setHospitals] = useState(seed.hospitals);
-  const [onboarding, setOnboarding] = useState(seed.onboarding);
-  const [users, setUsers] = useState(seed.users);
-  const [sosAlerts, setSosAlerts] = useState(seed.sosAlerts);
-  const [referrals, setReferrals] = useState(seed.referrals);
-  const [feedback, setFeedback] = useState(seed.feedback);
-  const [staff, setStaff] = useState(seed.staff);
-  const [ambTypes, setAmbTypes] = useState(seed.ambulanceTypes);
-
   useEffect(() => { sound.setEnabled(appearance.sound); }, [appearance.sound]);
 
   useEffect(() => {
@@ -89,7 +82,8 @@ export function StoreProvider({ children }) {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const onPopState = () => {
-      const next = parseViewFromPath();
+      const raw = getRelativePath();
+      const next = VALID_VIEWS.has(raw) ? raw : (!raw ? 'dashboard' : null);
       if (next) {
         setView(next);
         try { sessionStorage.setItem(VIEW_KEY, next); } catch {}
@@ -168,7 +162,7 @@ export function StoreProvider({ children }) {
     }
   }, [appearance.motion]);
 
-  const value = {
+  const value = useMemo(() => ({
     view, navigate, mode, toggleMode, paletteOpen, setPaletteOpen,
     intent, setIntent,
     appearance, setAppearance, patchAppearance,
@@ -176,13 +170,17 @@ export function StoreProvider({ children }) {
     user: currentUser, currentUser,
     role: currentUser?.role || 'admin',
     isSuperAdmin: currentUser?.role === 'super_admin',
-    badges, setBadges,
-    bookings, setBookings, approvals, setApprovals, drivers, setDrivers,
-    hospitals, setHospitals, onboarding, setOnboarding,
-    users, setUsers, sosAlerts, setSosAlerts, referrals, setReferrals,
-    feedback, setFeedback, staff, setStaff, ambTypes, setAmbTypes,
-  };
-  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
+    setBadges,
+  }), [
+    view, navigate, mode, toggleMode, paletteOpen, intent,
+    appearance, patchAppearance, token, login, logout, currentUser,
+  ]);
+  return (
+    <BadgesContext.Provider value={badges}>
+      <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
+    </BadgesContext.Provider>
+  );
 }
 
 export const useStore = () => useContext(StoreContext);
+export const useBadges = () => useContext(BadgesContext);

@@ -9,6 +9,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Text } from '@astryxdesign/core/Text';
 import { Badge } from '@astryxdesign/core/Badge';
 import { api } from '../api.js';
+import { getCatalog, setCatalog } from '../cache/db.js';
 import { useCentrifugeChannel } from '../adminSocket.js';
 import { useAmbulanceTypes } from './common.jsx';
 import { PageHeader, GlassCard, Panel, InitialsAvatar, SearchField, Segmented, DetailDrawer, DetailRow as InspectorRow, fmtMoney, sound } from '../ui.jsx';
@@ -22,14 +23,15 @@ const statusColor = { available: hue(2), busy: hue(0), offline: 'rgba(150,160,18
 const shortRef = (id) => String(id || '').replaceAll('-', '').slice(-6).toUpperCase();
 const validLocation = ({ lat, lng }) => Number.isFinite(lat) && Number.isFinite(lng);
 
+const ASSET_BASE = import.meta.env.BASE_URL || '/';
 const DRIVER_IMAGE_SIZE = 30;
-const DEFAULT_DRIVER_IMAGE = '/basic_life_support.png';
+const DEFAULT_DRIVER_IMAGE = `${ASSET_BASE}basic_life_support.png`;
 const VEHICLE_IMAGE_BY_TYPE = [
-  { match: /\b(bls|basic life support)\b/i, src: '/basic_life_support.png' },
-  { match: /\b(als|advanced? life support)\b/i, src: '/advance_life_support.png' },
-  { match: /patient[ _-]*transport|\b(pts|transport)\b/i, src: '/patient_transport.png' },
-  { match: /car[ _-]*cab|carcab/i, src: '/ambigo_carcab.png' },
-  { match: /ambigo[ _-]*auto|\bauto\b/i, src: '/ambigoAuto.png' },
+  { match: /\b(bls|basic life support)\b/i, src: `${ASSET_BASE}basic_life_support.png` },
+  { match: /\b(als|advanced? life support)\b/i, src: `${ASSET_BASE}advance_life_support.png` },
+  { match: /patient[ _-]*transport|\b(pts|transport)\b/i, src: `${ASSET_BASE}patient_transport.png` },
+  { match: /car[ _-]*cab|carcab/i, src: `${ASSET_BASE}ambigo_carcab.png` },
+  { match: /ambigo[ _-]*auto|\bauto\b/i, src: `${ASSET_BASE}ambigoAuto.png` },
 ];
 const driverIconCache = new Map();
 
@@ -60,7 +62,7 @@ function getDriverIcon(vehicleType, status) {
 function getHospitalIcon() {
   return L.divIcon({
     className: 'lg-map-marker lg-map-hospital-marker',
-    html: '<img class="lg-map-hospital-image" src="/hospital.webp" alt="" />',
+    html: `<img class="lg-map-hospital-image" src="${ASSET_BASE}hospital.webp" alt="" />`,
     iconSize: [HOSPITAL_MARKER_SIZE, HOSPITAL_MARKER_SIZE],
     iconAnchor: [HOSPITAL_MARKER_SIZE / 2, HOSPITAL_MARKER_SIZE / 2],
     popupAnchor: [0, -HOSPITAL_MARKER_SIZE / 2],
@@ -347,13 +349,24 @@ export default function LiveMap() {
 
   useEffect(() => {
     const controller = new AbortController();
-    api('/api/v2/shared/hospitals/list', { body: { lat: HYDERABAD[0], lng: HYDERABAD[1], radius_km: 30 }, signal: controller.signal })
-      .then((hospitalData) => {
-        setHospitals((hospitalData || []).map(normalizeHospital).filter(validLocation));
-      })
-      .catch((requestError) => {
+    (async () => {
+      try {
+        const cached = await getCatalog('livemap_hospitals', 15 * 60 * 1000);
+        if (cached?.fresh && Array.isArray(cached.data)) {
+          if (!controller.signal.aborted) setHospitals(cached.data);
+          return;
+        }
+        const hospitalData = await api('/api/v2/shared/hospitals/list', {
+          body: { lat: HYDERABAD[0], lng: HYDERABAD[1], radius_km: 30 },
+          signal: controller.signal,
+        });
+        const normalized = (hospitalData || []).map(normalizeHospital).filter(validLocation);
+        await setCatalog('livemap_hospitals', normalized);
+        if (!controller.signal.aborted) setHospitals(normalized);
+      } catch (requestError) {
         if (!controller.signal.aborted) setError(requestError.message || 'Failed to load map reference data');
-      });
+      }
+    })();
     loadFleet();
     return () => controller.abort();
   }, [loadFleet]);

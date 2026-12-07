@@ -11,6 +11,7 @@ import { TextArea } from '@astryxdesign/core/TextArea';
 import { Selector } from '@astryxdesign/core/Selector';
 import { useToast } from '@astryxdesign/core/Toast';
 import { api } from '../api.js';
+import { invalidateCatalog } from '../cache/db.js';
 import { useStore } from '../store.jsx';
 import { DocumentLink as DocLink, useAmbulanceTypes } from './common.jsx';
 import { PageHeader, GlassCard, StatTile, Segmented, EmptyState, DetailRow, fmtDate, sound, InitialsAvatar } from '../ui.jsx';
@@ -367,6 +368,9 @@ export default function Approvals() {
     setDecisionError('');
     try {
       await api(path, { body });
+      if (selection.kind === 'hospitals') {
+        await invalidateCatalog('livemap_hospitals');
+      }
       if (!mounted.current) return;
       setSelection(null);
       refresh();

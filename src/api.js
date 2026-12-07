@@ -65,6 +65,30 @@ export function getCentrifugeUrl() {
 let onUnauthorized = null;
 export function setOnUnauthorized(fn) { onUnauthorized = fn; }
 
+const inFlight = new Map();
+const SAFE_READ_POST_RE = /\/(?:list(?:\/all)?|counter|check|summary|transactions|status)(?:$|\?)|\/api\/v2\/admin\/analytics\//;
+
+function isDedupeEligible(method, path, dedupe) {
+  if (dedupe === false) return false;
+  if (dedupe === true) return true;
+  if (method === 'GET') return true;
+  if (method === 'POST' && SAFE_READ_POST_RE.test(path)) return true;
+  return false;
+}
+
+function clonePayload(res) {
+  if (res.data == null || res.data instanceof Blob || typeof structuredClone !== 'function') {
+    return res;
+  }
+  return { ...res, data: structuredClone(res.data) };
+}
+
+function abortError() {
+  return typeof DOMException !== 'undefined'
+    ? new DOMException('The operation was aborted.', 'AbortError')
+    : Object.assign(new Error('The operation was aborted.'), { name: 'AbortError' });
+}
+
 export class ApiError extends Error {
   constructor(message, code, status) {
     super(message);
@@ -74,19 +98,11 @@ export class ApiError extends Error {
   }
 }
 
-// All backend endpoints live behind the global API-key middleware, so the
-// X-API-Key header is required in addition to the admin Bearer token.
-export async function apiWithMeta(path, { method = 'POST', body, apiKey, signal, responseType = 'json' } = {}) {
-  const headers = { 'Content-Type': 'application/json' };
-  const key = apiKey !== undefined ? apiKey : getApiKey();
-  if (key) headers['X-API-Key'] = key;
-  const token = getToken();
-  if (token) headers['Authorization'] = `Bearer ${token}`;
-
-  const res = await fetch(`${getApiBase()}${path}`, {
+async function executeFetch(base, path, { method, headers, body, signal, responseType, token }) {
+  const res = await fetch(`${base}${path}`, {
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body,
     signal,
   });
 
@@ -103,6 +119,83 @@ export async function apiWithMeta(path, { method = 'POST', body, apiKey, signal,
     throw new ApiError(detail, data && data.code, res.status);
   }
   return { data, serverTime };
+}
+
+// All backend endpoints live behind the global API-key middleware, so the
+// X-API-Key header is required in addition to the admin Bearer token.
+export async function apiWithMeta(path, { method = 'POST', body, apiKey, signal, responseType = 'json', dedupe } = {}) {
+  const upperMethod = String(method || 'POST').toUpperCase();
+  const base = getApiBase();
+  const headers = { 'Content-Type': 'application/json' };
+  const key = apiKey !== undefined ? apiKey : getApiKey();
+  if (key) headers['X-API-Key'] = key;
+  const token = getToken();
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const serializedBody = body === undefined ? undefined : JSON.stringify(body);
+
+  if (!isDedupeEligible(upperMethod, path, dedupe)) {
+    return executeFetch(base, path, { method: upperMethod, headers, body: serializedBody, signal, responseType, token });
+  }
+
+  if (signal?.aborted) {
+    throw abortError();
+  }
+
+  const cacheKey = `${upperMethod}|${base}${path}|${responseType}|${key || ''}|${token || ''}|${serializedBody || ''}`;
+  let entry = inFlight.get(cacheKey);
+  if (!entry) {
+    const controller = new AbortController();
+    entry = { controller, waiters: 0, promise: null };
+    entry.promise = executeFetch(base, path, {
+      method: upperMethod,
+      headers,
+      body: serializedBody,
+      signal: controller.signal,
+      responseType,
+      token,
+    }).finally(() => {
+      if (inFlight.get(cacheKey) === entry) {
+        inFlight.delete(cacheKey);
+      }
+    });
+    inFlight.set(cacheKey, entry);
+  }
+
+  entry.waiters += 1;
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      entry.waiters -= 1;
+      if (entry.waiters <= 0) {
+        if (inFlight.get(cacheKey) === entry) inFlight.delete(cacheKey);
+        entry.controller.abort();
+      }
+      reject(abortError());
+    };
+
+    if (signal) {
+      signal.addEventListener('abort', onAbort, { once: true });
+    }
+
+    entry.promise.then(
+      (result) => {
+        if (settled) return;
+        settled = true;
+        signal?.removeEventListener('abort', onAbort);
+        entry.waiters -= 1;
+        resolve(clonePayload(result));
+      },
+      (err) => {
+        if (settled) return;
+        settled = true;
+        signal?.removeEventListener('abort', onAbort);
+        entry.waiters -= 1;
+        reject(err);
+      },
+    );
+  });
 }
 
 export async function api(path, opts) {

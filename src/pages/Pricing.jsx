@@ -12,7 +12,7 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { pixel } from '@astryxdesign/core/Table';
 import { api } from '../api.js';
 import { getCatalog, setCatalog, invalidateCatalog } from '../cache/db.js';
-import { RecordTablePage } from './common.jsx';
+import { RecordTablePage, loadAmbulanceTypesCatalog } from './common.jsx';
 import { DetailRow, GlassCard, PageHeader, fmtDate, fmtMoney, parseDecimal, sound } from '../ui.jsx';
 import * as I from '../icons.jsx';
 
@@ -270,11 +270,7 @@ export default function PricingRegions() {
   const load = useCallback(async (force = false) => {
     setError('');
     try {
-      const [cachedRegions, cachedTypes, typeVer] = await Promise.all([
-        force ? null : getCatalog('pricing_regions', 10 * 60 * 1000),
-        force ? null : getCatalog('ambulance_types', 15 * 60 * 1000),
-        api('/api/v2/shared/updates/ambulance_types/check').catch(() => ''),
-      ]);
+      const cachedRegions = force ? null : await getCatalog('pricing_regions', 10 * 60 * 1000);
 
       const regionsPromise = cachedRegions?.fresh
         ? Promise.resolve(cachedRegions.data)
@@ -284,17 +280,10 @@ export default function PricingRegions() {
             return list;
           });
 
-      const verStr = String(typeVer ?? '');
-      const typesValid = cachedTypes?.fresh && (!verStr || cachedTypes.version === verStr);
-      const typesPromise = typesValid
-        ? Promise.resolve(cachedTypes.data)
-        : api('/api/v2/admin/ambulance_types', { method: 'GET' }).then((typeData) => {
-            const list = Array.isArray(typeData) ? typeData : [];
-            setCatalog('ambulance_types', list, verStr);
-            return list;
-          });
-
-      const [nextRegions, nextTypes] = await Promise.all([regionsPromise, typesPromise]);
+      const [nextRegions, nextTypes] = await Promise.all([
+        regionsPromise,
+        loadAmbulanceTypesCatalog(force),
+      ]);
       setRegions(nextRegions);
       setTypes(nextTypes);
     } catch (requestError) {
