@@ -8,6 +8,7 @@ import { Heading } from '@astryxdesign/core/Heading';
 import { Badge } from '@astryxdesign/core/Badge';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Selector } from '@astryxdesign/core/Selector';
+import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Switch } from '@astryxdesign/core/Switch';
 import { Slider } from '@astryxdesign/core/Slider';
 import { pixel } from '@astryxdesign/core/Table';
@@ -90,7 +91,84 @@ function StaffDrawerEditor({ staffMember, onSave }) {
   );
 }
 
+function CreateStaffDialog({ isSuperAdmin, onClose, onCreate }) {
+  const [name, setName] = useState('');
+  const [username, setUsername] = useState('');
+  const [mobile, setMobile] = useState('');
+  const [role, setRole] = useState('admin');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const roleOptions = isSuperAdmin
+    ? ROLE_OPTIONS
+    : ROLE_OPTIONS.filter((o) => o.value !== 'super_admin');
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    if (!name.trim()) {
+      setError('Full name is required');
+      return;
+    }
+    if (username.trim().length < 3) {
+      setError('Username must be at least 3 characters');
+      return;
+    }
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError('Passwords do not match');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await onCreate({
+        name: name.trim(),
+        username: username.trim(),
+        mobile: mobile.trim(),
+        role,
+        password,
+      });
+      onClose();
+    } catch (err) {
+      setError(err.message || 'Failed to create staff member');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog isOpen onOpenChange={(open) => { if (!open && !busy) onClose(); }} width={460} purpose="form">
+      <form onSubmit={submit}>
+        <VStack gap={3}>
+          <DialogHeader title="Add staff member" subtitle="Provision an administrator account with role-based console access." onOpenChange={(open) => { if (!open && !busy) onClose(); }} />
+          {error && <Text size="sm" role="alert" style={{ color: 'var(--color-error)' }}>{error}</Text>}
+          <TextInput label="Full name" value={name} onChange={setName} placeholder="e.g. Ananya Rao" width="100%" hasAutoFocus isRequired />
+          <TextInput label="Username or Work email" value={username} onChange={setUsername} placeholder="e.g. ananya@ambigo.in" width="100%" isRequired />
+          <TextInput label="Mobile (optional)" value={mobile} onChange={setMobile} placeholder="10-digit phone for OTP login" width="100%" />
+          <VStack gap={1}>
+            <span className="lg-eyebrow" aria-hidden="true">Role</span>
+            <Selector label="Role" options={roleOptions} value={role} onChange={setRole} />
+          </VStack>
+          <TextInput label="Password" type="password" value={password} onChange={setPassword} placeholder="Min 6 characters" width="100%" isRequired />
+          <TextInput label="Confirm password" type="password" value={confirmPassword} onChange={setConfirmPassword} placeholder="Repeat password" width="100%" isRequired />
+          <HStack gap={2} hAlign="end" style={{ paddingTop: 6 }}>
+            <Button label="Cancel" variant="ghost" isDisabled={busy} onClick={onClose} />
+            <Button label={busy ? 'Creating…' : 'Create staff'} type="submit" variant="primary" isDisabled={busy || !name.trim() || username.trim().length < 3 || password.length < 6} />
+          </HStack>
+        </VStack>
+      </form>
+    </Dialog>
+  );
+}
+
 export function Staff() {
+  const { isSuperAdmin } = useStore();
   const showToast = useToast();
   const toast = useCallback((body, type = 'info') => {
     showToast({ body, type, isAutoHide: true, autoHideDuration: 5000 });
@@ -99,6 +177,7 @@ export function Staff() {
   const [staff, setStaff] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [creating, setCreating] = useState(false);
 
   const loadStaff = useCallback(async (force = false) => {
     setLoading(true);
@@ -126,6 +205,14 @@ export function Staff() {
   useEffect(() => {
     loadStaff();
   }, [loadStaff]);
+
+  const handleCreate = async (payload) => {
+    await api('/api/v2/admin/staff/create', { method: 'POST', body: payload });
+    await invalidateCachedPrefix('staff:');
+    sound.play('success');
+    toast(`${payload.name} added to staff`, 'success');
+    loadStaff(true);
+  };
 
   const handleUpdate = async (patch) => {
     try {
@@ -216,7 +303,10 @@ export function Staff() {
         endpoint="GET / POST /api/v2/admin/staff/list" ready data={staff} columns={columns}
         searchKeys={['id', 'name', 'username', 'email', 'mobile', 'role']} initialSort={{ key: 'name', dir: 'asc' }}
         headerActions={
-          <Button label="Refresh" size="sm" variant="secondary" icon={<I.IRefresh size={15} />} onClick={() => { sound.play('tap'); loadStaff(true); }} isDisabled={loading} />
+          <HStack gap={2}>
+            <Button label="Refresh" size="sm" variant="secondary" icon={<I.IRefresh size={15} />} onClick={() => { sound.play('tap'); loadStaff(true); }} isDisabled={loading} />
+            <Button label="Add staff" size="sm" variant="primary" icon={<I.IPlus size={15} />} onClick={() => { sound.play('open'); setCreating(true); }} />
+          </HStack>
         }
         filters={[
           { key: 'role', label: 'Role', field: 'role', options: [{ value: 'admin', label: 'Admin' }, { value: 'super_admin', label: 'Super Admin' }] },
@@ -238,6 +328,7 @@ export function Staff() {
             <Button label="Remove" size="sm" variant="ghost" icon={<I.ITrash size={15} />} onClick={() => { handleDelete(r); close?.(); }} />
           </HStack>
         )} />
+      {creating && <CreateStaffDialog isSuperAdmin={isSuperAdmin} onClose={() => setCreating(false)} onCreate={handleCreate} />}
     </>
   );
 }
