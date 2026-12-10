@@ -10,15 +10,19 @@ export function getEnvApiBase() {
   return (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
 }
 
-const LEGACY_RENDER_URL = 'https://go-backend-viu3.onrender.com';
+const LEGACY_API_URLS = new Set([
+  'https://go-backend-viu3.onrender.com',
+  'https://go-backend-1-7gdj.onrender.com',
+  'https://ambigo-server-559193701066.asia-south1.run.app',
+]);
 
 export function getApiBase() {
   const envUrl = getEnvApiBase();
   const stored = (localStorage.getItem(API_BASE_KEY) || '').trim().replace(/\/+$/, '');
 
   // If VITE_API_URL is configured and browser localStorage is unset or holds
-  // an earlier default (localhost or the legacy Render host), use envUrl.
-  if (envUrl && (!stored || stored === 'http://localhost:8080' || stored === 'https://localhost:8080' || (stored === LEGACY_RENDER_URL && envUrl !== LEGACY_RENDER_URL))) {
+  // an earlier default (localhost or a legacy backend host), use envUrl.
+  if (envUrl && (!stored || stored === 'http://localhost:8080' || stored === 'https://localhost:8080' || (LEGACY_API_URLS.has(stored) && stored !== envUrl))) {
     return envUrl;
   }
   return stored || envUrl || 'http://localhost:8080';
@@ -34,7 +38,7 @@ export function resetApiBase() { localStorage.removeItem(API_BASE_KEY); }
 export function isApiBaseOverridden() {
   const stored = (localStorage.getItem(API_BASE_KEY) || '').trim().replace(/\/+$/, '');
   const envUrl = getEnvApiBase();
-  if (!stored || stored === 'http://localhost:8080' || stored === envUrl || stored === LEGACY_RENDER_URL) {
+  if (!stored || stored === 'http://localhost:8080' || stored === envUrl || LEGACY_API_URLS.has(stored)) {
     return false;
   }
   return true;

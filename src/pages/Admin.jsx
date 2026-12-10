@@ -427,16 +427,16 @@ export function Settings() {
               {targetApi}
             </code>
             {isCustomApi && <Badge label="Custom override" variant="warning" size="sm" />}
-            {targetApi.includes('onrender.com') && <Badge label="Render Cloud" variant="success" size="sm" />}
+            {targetApi.includes('api.ambigo.in') && <Badge label="Production" variant="success" size="sm" />}
             {targetApi.includes('localhost') && <Badge label="Localhost" variant="neutral" size="sm" />}
           </HStack>
 
           <HStack gap={2} vAlign="center" wrap="wrap">
             <Button
-              label="Connect to Render Cloud"
+              label="Connect to Production (api.ambigo.in)"
               size="sm"
-              variant={targetApi.includes('onrender.com') ? 'primary' : 'secondary'}
-              onClick={() => handleSwitchApi('https://go-backend-1-7gdj.onrender.com')}
+              variant={targetApi.includes('api.ambigo.in') ? 'primary' : 'secondary'}
+              onClick={() => handleSwitchApi('https://api.ambigo.in')}
             />
             <Button
               label="Connect to Localhost:8080"
